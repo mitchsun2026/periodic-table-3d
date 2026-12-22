@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 元素週期表磁吸方塊 — 互動化學探索館</title>
+  <meta name="description" content="參考 3D 元素週期表磁吸方塊概念打造的互動教學網頁：收錄完整 118 個化學元素，具備可拖曳旋轉六面立體方塊、全表一鍵波浪翻面、週期趨勢熱圖、溫度狀態滑桿、發現歷史時間軸與磁吸拼圖挑戰。" />
+  <meta property="og:title" content="3D 元素週期表磁吸方塊 — 互動化學探索館" />
+  <meta property="og:description" content="翻轉 118 顆立體元素積木，用空間規律理解週期表：中文／英文／命名由來／發現國籍／電子組態／波耳原子結構六面對照。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='32' y='22' font-family='monospace' font-size='13' font-weight='bold' fill='%23dbeafe' text-anchor='middle'%3E06%3C/text%3E%3Ctext x='32' y='48' font-family='sans-serif' font-size='28' font-weight='900' fill='%23ffffff' text-anchor='middle'%3E碳%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Standalone public theme tokens (supports system preference + manual toggle) */
+    :root {
+      --background: #f4f6f9;
+      --card: #ffffff;
+      --border: #dde3ec;
+      --card-border: #dde3ec;
+      --foreground: #17202e;
+      --muted-foreground: #5b6779;
+      --placeholder: #8a96a8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #ebf0f6;
+      --warning: #d97706;
+    }
+
+    [data-theme="dark"] {
+      --background: #10151d;
+      --card: #18202c;
+      --border: #2b3648;
+      --card-border: #2b3648;
+      --foreground: #eef2f7;
+      --muted-foreground: #9ba8bc;
+      --placeholder: #6b798f;
+      --primary: #5b93ff;
+      --primary-foreground: #0b1320;
+      --secondary: #222c3c;
+      --warning: #f59e0b;
+    }
+
+    /* Tactile matte magnetic block tokens */
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    /* Subtle tactile block appearance */
+    .mag-tile {
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      border-radius: 7px;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s ease,
+                  opacity 0.28s ease,
+                  filter 0.28s ease,
+                  border-color 0.2s ease;
+      box-shadow:
+        0 2px 0 rgba(0, 0, 0, 0.14),
+        0 4px 8px -3px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      transform-style: preserve-3d;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .mag-tile:hover {
+      transform: translateY(-4px) scale(1.09);
+      z-index: 30;
+      box-shadow:
+        0 6px 0 rgba(0, 0, 0, 0.16),
+        0 14px 22px -6px rgba(0, 0, 0, 0.26),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .mag-tile.selected {
+      transform: translateY(-3px) scale(1.06);
+      z-index: 25;
+      outline: 2.5px solid var(--primary);
+      outline-offset: 1px;
+      box-shadow:
+        0 5px 0 rgba(0, 0, 0, 0.2),
+        0 12px 24px -4px rgba(0, 0, 0, 0.28);
+    }
+
+    .mag-tile.dimmed {
+      opacity: 0.2;
+      filter: grayscale(0.7);
+      transform: scale(0.95);
+    }
+
+    .mag-tile.highlight-pulse {
+      animation: magSnap 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes magSnap {
+      0% { transform: scale(0.86); }
+      60% { transform: scale(1.09); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes flipWave {
+      0% { transform: rotateY(0deg) scale(1); }
+      48% { transform: rotateY(90deg) scale(0.88); }
+      52% { transform: rotateY(-90deg) scale(0.88); }
+      100% { transform: rotateY(0deg) scale(1); }
+    }
+
+    .mag-tile.flipping {
+      animation: flipWave 0.48s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Missing slot during puzzle challenge */
+    .mag-slot {
+      border-radius: 7px;
+      border: 2px dashed var(--primary);
+      background: color-mix(in srgb, var(--primary) 8%, transparent);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mag-slot:hover, .mag-slot.drag-over {
+      background: color-mix(in srgb, var(--primary) 22%, transparent);
+      transform: scale(1.06);
+    }
+    .mag-slot.hint-active {
+      background: color-mix(in srgb, var(--warning) 22%, transparent);
+      border-color: var(--warning);
+      animation: pulseBorder 1s ease-in-out infinite alternate;
+    }
+    @keyframes pulseBorder {
+      from { transform: scale(0.97); }
+      to { transform: scale(1.04); }
+    }
+
+    /* 18-column Periodic Grid */
+    .pt-grid {
+      display: grid;
+      grid-template-columns: 28px repeat(18, minmax(46px, 1fr));
+      grid-auto-rows: minmax(52px, auto);
+      gap: 4px;
+      min-width: 900px;
+    }
+
+    @media (min-width: 1400px) {
+      .pt-grid {
+        grid-auto-rows: minmax(58px, auto);
+        gap: 5px;
+      }
+    }
+
+    /* Header cells for group & period clicking */
+    .pt-header-btn {
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      padding: 2px 1px;
+      border: 1px solid transparent;
+    }
+    .pt-header-btn:hover {
+      background: var(--secondary);
+      color: var(--foreground);
+      border-color: var(--border);
+    }
+    .pt-header-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+
+    /* Metallic Staircase hint */
+    .stair-right { border-right: 3px solid var(--foreground) !important; }
+    .stair-bottom { border-bottom: 3px solid var(--foreground) !important; }
+
+    /* ================= 3D MAGNETIC CUBE ================= */
+    .cube-stage {
+      perspective: 760px;
+      width: 210px;
+      height: 210px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+      touch-action: none;
+      cursor: grab;
+    }
+    .cube-stage:active { cursor: grabbing; }
+
+    .cube-3d {
+      width: 168px;
+      height: 168px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cube-3d.dragging {
+      transition: none;
+    }
+
+    .cube-face {
+      position: absolute;
+      width: 168px;
+      height: 168px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(0, 0, 0, 0.16);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      box-shadow:
+        inset 0 2px 6px rgba(255, 255, 255, 0.42),
+        inset 0 -3px 8px rgba(0, 0, 0, 0.14);
+    }
+
+    /* Corner decorative magnet dimples matching the 8-magnet physical block concept */
+    .cube-face::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+    }
+
+    .face-front  { transform: rotateY(0deg)   translateZ(84px); }
+    .face-back   { transform: rotateY(180deg) translateZ(84px); }
+    .face-right  { transform: rotateY(90deg)  translateZ(84px); }
+    .face-left   { transform: rotateY(-90deg) translateZ(84px); }
+    .face-top    { transform: rotateX(90deg)  translateZ(84px); }
+    .face-bottom { transform: rotateX(-90deg) translateZ(84px); }
+
+    /* Electron orbit rotation */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .orbit-spin {
+      transform-origin: 50% 50%;
+      animation: spinSlow var(--dur, 12s) linear infinite;
+    }
+
+    /* Mendeleev 1869 prediction placeholder */
+    .mendeleev-gap {
+      border: 2px dashed var(--warning);
+      background: color-mix(in srgb, var(--warning) 14%, var(--card));
+      color: var(--foreground);
+      opacity: 1 !important;
+      filter: none !important;
+    }
+
+    /* Scrollbars subtle */
+    ::-webkit-scrollbar { height: 7px; width: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
+    }
+
+    /* Category / matte tile colors with strong contrast */
+    .cat-am { background: #e87a6a; color: #2b100d; }
+    .cat-ae { background: #efb05f; color: #311d03; }
+    .cat-tm { background: #7aa8d8; color: #0b2038; }
+    .cat-pm { background: #7ec2b4; color: #082923; }
+    .cat-md { background: #a8c97f; color: #192b07; }
+    .cat-nm { background: #f2cf66; color: #332603; }
+    .cat-ha { background: #d99bc5; color: #300f26; }
+    .cat-ng { background: #9db0dc; color: #121c38; }
+    .cat-ln { background: #c59de0; color: #261036; }
+    .cat-ac { background: #e5939f; color: #330d14; }
+
+    /* Compact face chip active style */
+    .face-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .mode-tab.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .level-btn.active {
+      background: var(--foreground);
+      color: var(--background);
+    }
+
+    .tray-block {
+      cursor: grab;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .tray-block:hover { transform: translateY(-2px); }
+    .tray-block.selected-tray {
+      outline: 2.5px solid var(--primary);
+      outline-offset: 2px;
+      transform: translateY(-3px) scale(1.04);
+    }
+
+    .shadow-soft {
+      box-shadow: 0 8px 28px -12px rgba(0, 0, 0, 0.14);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen transition-colors duration-200">
+
+  <div class="max-w-[1560px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex flex-col items-center justify-center font-bold shrink-0 shadow-soft" style="box-shadow: 0 3px 0 rgba(0,0,0,0.2);">
+          <span class="text-[9px] leading-none opacity-80">06</span>
+          <span class="text-base leading-tight">碳</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate">3D 元素週期表磁吸方塊 — 互動探索館</h1>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">參考「立體六面磁吸方塊」概念：翻轉 118 顆元素積木，用空間規律代替死記硬背</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <input id="searchInput" type="search" placeholder="搜尋 H、鈉、Gold、26…"
+            class="w-44 sm:w-52 px-3 py-1.5 text-xs rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+        </div>
+        <button id="soundToggle" type="button" title="切換磁吸喀噠音效"
+          class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel" class="hidden sm:inline">磁吸音效</span>
+        </button>
+        <button id="themeToggle" type="button" title="切換淺色／深色模式"
+          class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition flex items-center gap-1.5">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel" class="hidden sm:inline">深色</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Controls: View Mode + Flip All 118 Cubes -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 space-y-3 shadow-soft">
+      <!-- Mode tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 w-full sm:w-auto" id="modeTabs">
+          <button data-mode="category" class="mode-tab active px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">元素家族</button>
+          <button data-mode="metal" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">金屬/非金屬</button>
+          <button data-mode="trend" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">週期趨勢熱圖</button>
+          <button data-mode="state" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">溫度與狀態</button>
+          <button data-mode="orbital" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">s/p/d/f 軌域區</button>
+          <button data-mode="history" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">發現歷史</button>
+          <button data-mode="puzzle" class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] whitespace-nowrap transition">🧲 磁吸拼圖挑戰</button>
+        </div>
+
+        <!-- Flip all 118 blocks simultaneously -->
+        <div class="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+          <span class="text-[11px] font-medium text-[var(--muted-foreground)] mr-1 whitespace-nowrap">全表翻面：</span>
+          <button data-face="zh" class="face-btn active px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第一面：中文與原子量">中</button>
+          <button data-face="en" class="face-btn px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第二面：英文符號">英</button>
+          <button data-face="etym" class="face-btn px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第三面：命名由來">命名</button>
+          <button data-face="nat" class="face-btn px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第四面：發現國籍與年代">國籍</button>
+          <button data-face="config" class="face-btn px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第五面：電子組態">組態</button>
+          <button data-face="bohr" class="face-btn px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] whitespace-nowrap transition" title="第六面：波耳原子結構">結構</button>
+        </div>
+      </div>
+
+      <!-- Dynamic sub-toolbar (changes per mode) -->
+      <div id="subToolbar" class="pt-2 border-t border-[var(--border)] text-xs"></div>
+    </section>
+
+    <!-- Main Workspace: Periodic Table Board + 3D Magnetic Block Inspector -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- Left: Periodic Table Board -->
+      <main class="xl:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 shadow-soft min-w-0 space-y-3">
+
+        <!-- Interactive explanation banner (Group / Period / Mode insight) -->
+        <div id="insightBanner" class="hidden rounded-xl px-3.5 py-2.5 bg-[var(--secondary)] border border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2">
+          <div id="insightText" class="leading-relaxed min-w-0 flex-1"></div>
+          <button id="clearFocusBtn" type="button" class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] text-xs font-medium hover:opacity-80 shrink-0">清除高亮</button>
+        </div>
+
+        <!-- Puzzle tray (only visible in puzzle mode) -->
+        <div id="puzzleTrayWrap" class="hidden rounded-xl p-3 border border-[var(--primary)] bg-[var(--background)] space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold flex items-center gap-2">
+                <span>🧲 磁吸拼圖工作台</span>
+                <span id="puzzleScore" class="px-2 py-0.5 rounded-full bg-[var(--secondary)] font-mono text-[11px]">0 / 10</span>
+              </div>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">點擊下方一顆方塊閱讀線索，再點週期表上對應的虛線磁吸凹槽（或直接拖曳過去）吸附歸位！</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="puzzleHintBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-80">💡 顯示位置提示</button>
+              <button id="puzzleResetBtn" type="button" class="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">重新出題</button>
+            </div>
+          </div>
+          <div id="puzzleClueBox" class="text-xs px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+            請先選擇下方托盤中的一顆磁吸方塊開始拼圖！
+          </div>
+          <div id="puzzleTray" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Scrollable 18-col Periodic Table Grid -->
+        <div class="overflow-x-auto pb-2">
+          <div id="ptGrid" class="pt-grid"></div>
+        </div>
+
+        <!-- Footer quick legend hint -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)] pt-2 border-t border-[var(--border)]">
+          <span>💡 點擊上方「族（1–18）」看垂直家族規律；點擊左側「週期（1–7）」看電子殼層與水平變化。</span>
+          <span id="activeCountLabel" class="font-mono tabular-nums">顯示 118 / 118 元素</span>
+        </div>
+
+        <!-- Guided Mini-Labs / Principles Showcase -->
+        <section class="pt-3 border-t border-[var(--border)] space-y-2">
+          <div class="text-xs font-bold text-[var(--foreground)]">🧪 一鍵啟動互動教學實驗（為什麼週期表這樣排？）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <button data-lab="brothers" class="lab-btn text-left p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition">
+              <div class="text-xs font-bold">① 鈉跟鉀為什麼是親兄弟？</div>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">高亮第 1 族：最外層都只有 1 個價電子！</p>
+            </button>
+            <button data-lab="staircase" class="lab-btn text-left p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition">
+              <div class="text-xs font-bold">② 金屬與非金屬階梯界線</div>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">看見左金屬、右非金屬與中間半導體類金屬。</p>
+            </button>
+            <button data-lab="radius" class="lab-btn text-left p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition">
+              <div class="text-xs font-bold">③ 同週期右邊為什麼更小？</div>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">看第 2 週期原子半徑熱圖與核電荷拉扯！</p>
+            </button>
+            <button data-lab="mendeleev" class="lab-btn text-left p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition">
+              <div class="text-xs font-bold">④ 門得列夫 1869 預言空白</div>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5 leading-snug">回到 1869 年，看看當時留給 Ga、Sc、Ge 的空位！</p>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right: 3D Magnetic Cube Inspector (6 faces + 3 learning tiers) -->
+      <aside id="inspectorPanel" class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-soft space-y-4 xl:sticky xl:top-3">
+
+        <!-- Header nav -->
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] text-[var(--muted-foreground)] font-medium">3D 磁吸方塊特寫（可拖曳自由旋轉）</div>
+            <div class="flex items-baseline gap-2">
+              <h2 id="inspTitle" class="text-lg font-bold">碳 Carbon</h2>
+              <span id="inspMetaBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--secondary)] font-mono">Z = 6</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="navPrev" title="上一個原子序" class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold">◀</button>
+            <button id="navNext" title="下一個原子序" class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold">▶</button>
+            <button id="navUp" title="同族上一個" class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold">▲</button>
+            <button id="navDown" title="同族下一個" class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-bold">▼</button>
+          </div>
+        </div>
+
+        <!-- 3D Draggable Cube Stage -->
+        <div class="rounded-2xl bg-[var(--background)] border border-[var(--border)] py-3 px-2 relative overflow-hidden">
+          <div id="cubeStage" class="cube-stage">
+            <div id="cube3d" class="cube-3d">
+              <div id="faceFront"  class="cube-face face-front"></div>
+              <div id="faceBack"   class="cube-face face-back"></div>
+              <div id="faceLeft"   class="cube-face face-left"></div>
+              <div id="faceRight"  class="cube-face face-right"></div>
+              <div id="faceTop"    class="cube-face face-top"></div>
+              <div id="faceBottom" class="cube-face face-bottom"></div>
+            </div>
+          </div>
+          <div class="text-center text-[11px] text-[var(--muted-foreground)] mt-1">
+            拖曳方塊旋轉 360° · 目前朝前：<span id="currentFaceLabel" class="font-semibold text-[var(--foreground)]">① 中文面</span>
+          </div>
+        </div>
+
+        <!-- Paired opposing faces controls (Mr. Sci signature design) -->
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-medium text-[var(--muted-foreground)]">六面對照翻轉（兩兩相對設計）：</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-spin="front"  class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">① 中文面</button>
+            <button data-spin="back"   class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">② 英文面</button>
+            <button data-spin="pair1"  class="spin-btn px-2 py-1.5 rounded-lg bg-[var(--secondary)] text-[11px] font-medium hover:opacity-80">⇄ 中 / 英</button>
+
+            <button data-spin="left"   class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">③ 命名由來</button>
+            <button data-spin="right"  class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">④ 發現國籍</button>
+            <button data-spin="pair2"  class="spin-btn px-2 py-1.5 rounded-lg bg-[var(--secondary)] text-[11px] font-medium hover:opacity-80">⇄ 命名 / 國</button>
+
+            <button data-spin="top"    class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">⑤ 電子組態</button>
+            <button data-spin="bottom" class="spin-btn px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-[11px] font-semibold">⑥ 原子結構</button>
+            <button data-spin="pair3"  class="spin-btn px-2 py-1.5 rounded-lg bg-[var(--secondary)] text-[11px] font-medium hover:opacity-80">⇄ 組態 / 結構</button>
+          </div>
+        </div>
+
+        <!-- Quick highlight family/period buttons -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnHlGroup" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-semibold">
+            ↕ 高亮同族（直看相似）
+          </button>
+          <button id="btnHlPeriod" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs font-semibold">
+            ↔ 高亮同週期（橫看規律）
+          </button>
+        </div>
+
+        <!-- 3-Tier Learning Guide (國小 / 國中 / 高中) -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold">分齡學習解說</span>
+            <div class="flex rounded-lg border border-[var(--border)] p-0.5 bg-[var(--card)]" id="levelSwitch">
+              <button data-level="elem" class="level-btn px-2 py-0.5 rounded-md text-[11px] font-semibold transition">國小</button>
+              <button data-level="jr"   class="level-btn active px-2 py-0.5 rounded-md text-[11px] font-semibold transition">國中</button>
+              <button data-level="sr"   class="level-btn px-2 py-0.5 rounded-md text-[11px] font-semibold transition">高中</button>
+            </div>
+          </div>
+          <div id="tierContent" class="text-xs leading-relaxed space-y-1.5"></div>
+        </div>
+
+        <!-- Key Properties Grid -->
+        <div class="grid grid-cols-2 gap-2 text-xs" id="propGrid"></div>
+
+        <!-- Group Siblings Quick Comparison -->
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">同族親戚快比（為什麼性質相似？）</span>
+            <span id="sibValenceLabel" class="text-[11px] font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <div id="siblingCompare" class="space-y-1.5"></div>
+        </div>
+
+      </aside>
+    </div>
+
+    <!-- Educational Summary Footer -->
+    <footer class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-xs text-[var(--muted-foreground)] grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <div class="font-bold text-[var(--foreground)] mb-1">① 橫看「週期」＝ 電子殼層數</div>
+        <p class="leading-relaxed">共有 7 個橫列。第 n 週期的元素都有 n 層電子殼層；同一列由左往右，原子核內質子越來越多、吸引力增強，因此原子半徑通常變小，金屬性轉弱、非金屬性轉強。</p>
+      </div>
+      <div>
+        <div class="font-bold text-[var(--foreground)] mb-1">② 直看「族」＝ 價電子數相似</div>
+        <p class="leading-relaxed">共有 18 個縱欄。主族元素同一欄的最外層「價電子」數相同，決定了它們怎麼搶電子或丟電子，所以像鋰、鈉、鉀或氟、氯、溴都會呈現家族般的相似化學反應。</p>
+      </div>
+      <div>
+        <div class="font-bold text-[var(--foreground)] mb-1">③ 六面磁吸方塊設計理念</div>
+        <p class="leading-relaxed">致敬賽先生科學工廠「3D 元素週期表磁吸方塊」：把冷冰冰的表格拆成 118 顆可翻轉、可重組的立體資料庫——中/英符號、命名由來/發現國籍、電子組態/原子結構三組對照。</p>
+      </div>
+    </footer>
+
+  </div>
+
+<script>
+// =========================================================================
+// 1. ALL 118 ELEMENTS DATA (Official Taiwan Traditional Chinese Names)
+// Format: [z, sym, zh, en, mass, cat, row, col, mpK, bpK, eneg, radPm, ieKJ, year, nat, etym, fact]
+// mpK/bpK: Kelvin (null if unknown), eneg: Pauling (null if none), year: -1 for ancient
+// =========================================================================
+const RAW_ELEMENTS = [
+  [1,"H","氫","Hydrogen","1.008","nm",1,1,14,20,2.20,53,1312,1766,"英國","希臘文：造水者","宇宙最豐富的元素，燃燒只產生水。"],
+  [2,"He","氦","Helium","4.003","ng",1,18,1,4,null,31,2372,1868,"法／英","希臘文：太陽神","最早在太陽光譜中發現，氣球與低溫冷卻用。"],
+  [3,"Li","鋰","Lithium","6.94","am",2,1,454,1603,0.98,167,520,1817,"瑞典","希臘文：石頭","最輕的金屬，現代手機與電動車鋰電池主角。"],
+  [4,"Be","鈹","Beryllium","9.012","ae",2,2,1560,2742,1.57,112,900,1798,"法國","礦物：綠柱石","祖母綠的成分之一，輕盈但具毒性。"],
+  [5,"B","硼","Boron","10.81","md",2,13,2349,4200,2.04,87,801,1808,"法／英","阿拉伯文：硼砂","製作耐熱硼矽玻璃與植物微量營養素。"],
+  [6,"C","碳","Carbon","12.011","nm",2,14,3800,4300,2.55,67,1086,-1,"古代","拉丁文：木炭","所有有機生命的骨架，可形成鑽石與石墨。"],
+  [7,"N","氮","Nitrogen","14.007","nm",2,15,63,77,3.04,56,1402,1772,"英國","希臘文：硝石生成","占地球大氣約 78%，蛋白質與 DNA 必需。"],
+  [8,"O","氧","Oxygen","15.999","nm",2,16,54,90,3.44,48,1314,1774,"英／瑞","希臘文：造酸者","維持呼吸與燃燒，占大氣約 21%。"],
+  [9,"F","氟","Fluorine","18.998","ha",2,17,53,85,3.98,42,1681,1886,"法國","拉丁文：流動（螢石）","電負度最強元素，牙膏含微量氟防蛀牙。"],
+  [10,"Ne","氖","Neon","20.180","ng",2,18,25,27,null,38,2081,1898,"英國","希臘文：新的","通電會發出鮮明紅橘光，用於霓虹燈。"],
+  [11,"Na","鈉","Sodium","22.990","am",3,1,371,1156,0.93,190,496,1807,"英國","英文：蘇打","軟金屬，遇水劇烈反應，與氯結合成食鹽。"],
+  [12,"Mg","鎂","Magnesium","24.305","ae",3,2,923,1363,1.31,145,738,1755,"英國","希臘地名：鎂礦區","葉綠素的中心原子，燃燒發出耀眼白光。"],
+  [13,"Al","鋁","Aluminium","26.982","pm",3,13,933,2743,1.61,118,578,1825,"丹麥","拉丁文：明礬","地殼含量最高的金屬，輕巧耐蝕，用於航太與罐頭。"],
+  [14,"Si","矽","Silicon","28.085","md",3,14,1687,3538,1.90,111,787,1824,"瑞典","拉丁文：燧石","半導體晶片與太陽能板核心，地殼第二多元素。"],
+  [15,"P","磷","Phosphorus","30.974","nm",3,15,317,554,2.19,98,1012,1669,"德國","希臘文：帶光者","最早從尿液分離出來，是骨骼與 DNA 成分。"],
+  [16,"S","硫","Sulfur","32.06","nm",3,16,388,718,2.58,88,1000,-1,"古代","梵文/拉丁文：硫黃","火山口常見黃色晶體，用來製火藥與硫化橡膠。"],
+  [17,"Cl","氯","Chlorine","35.45","ha",3,17,172,239,3.16,79,1251,1774,"瑞典","希臘文：黃綠色","刺激性黃綠氣體，常用於泳池與自來水殺菌。"],
+  [18,"Ar","氬","Argon","39.948","ng",3,18,84,87,null,71,1521,1894,"英國","希臘文：懶惰的","占大氣約 0.93%，用於燈泡保護燈絲與焊接。"],
+  [19,"K","鉀","Potassium","39.098","am",4,1,337,1032,0.82,243,419,1807,"英國","荷蘭文：草木灰","比鈉更活潑，遇水起火，香蕉富含鉀離子。"],
+  [20,"Ca","鈣","Calcium","40.078","ae",4,2,1115,1757,1.00,194,590,1808,"英國","拉丁文：石灰","骨骼、牙齒、貝殼與大理石的主要構成元素。"],
+  [21,"Sc","鈧","Scandium","44.956","tm",4,3,1814,3109,1.36,184,633,1879,"瑞典","拉丁地名：斯堪地那維亞","門得列夫預言的「類硼」，常做高級鋁合金。"],
+  [22,"Ti","鈦","Titanium","47.867","tm",4,4,1941,3560,1.54,176,659,1791,"英國","希臘神話：泰坦巨人","強度高又超輕、抗腐蝕，用於飛機與人工關節。"],
+  [23,"V","釩","Vanadium","50.942","tm",4,5,2183,3680,1.63,171,651,1801,"墨西哥","北歐女神：瓦納迪絲","加入鋼鐵可大幅提高韌性，常見於工具鋼。"],
+  [24,"Cr","鉻","Chromium","51.996","tm",4,6,2180,2944,1.66,166,653,1797,"法國","希臘文：顏色","紅寶石與祖母綠的顯色關鍵，電鍍防鏽超亮。"],
+  [25,"Mn","錳","Manganese","54.938","tm",4,7,1519,2334,1.55,161,717,1774,"瑞典","拉丁文：磁石","鋼鐵冶煉去硫脫氧必備，也是乾電池成分。"],
+  [26,"Fe","鐵","Iron","55.845","tm",4,8,1811,3134,1.83,156,762,-1,"古代","盎格魯薩克遜古語","人類工業支柱與血紅素核心，地球地核主成分。"],
+  [27,"Co","鈷","Cobalt","58.933","tm",4,9,1768,3200,1.88,152,760,1735,"瑞典","德文：地精（Kobold）","能染出深邃的「鈷藍」玻璃，也是電池正極材料。"],
+  [28,"Ni","鎳","Nickel","58.693","tm",4,10,1728,3186,1.91,149,737,1751,"瑞典","德文：頑皮銅魔","防鏽硬幣與不鏽鋼常用，具鐵磁性。"],
+  [29,"Cu","銅","Copper","63.546","tm",4,11,1358,2835,1.90,145,745,-1,"古代","拉丁文：賽普勒斯島","人類最早使用的金屬之一，導電性極佳。"],
+  [30,"Zn","鋅","Zinc","65.38","tm",4,12,693,1180,1.65,142,906,-1,"古代","德文：尖齒","鍍鋅鐵皮防鏽、與銅合製黃銅，人體免疫必需。"],
+  [31,"Ga","鎵","Gallium","69.723","pm",4,13,303,2477,1.81,136,579,1875,"法國","拉丁地名：高盧（法國）","門得列夫預言的「類鋁」，放手心就會融化！"],
+  [32,"Ge","鍺","Germanium","72.630","md",4,14,1211,3106,2.01,125,762,1886,"德國","拉丁地名：德國","門得列夫預言的「類矽」，早期電晶體材料。"],
+  [33,"As","砷","Arsenic","74.922","md",4,15,1090,887,2.18,114,947,-1,"古代","希臘文：雄黃","著名毒物「砒霜」成分，也用於砷化鎵晶片。"],
+  [34,"Se","硒","Selenium","78.971","nm",4,16,494,958,2.55,103,941,1817,"瑞典","希臘文：月亮","具光電導特性，用於影印機與抗氧化微量元素。"],
+  [35,"Br","溴","Bromine","79.904","ha",4,17,266,332,2.96,94,1140,1826,"法國","希臘文：惡臭","常溫下唯一的液態非金屬，呈深紅棕色。"],
+  [36,"Kr","氪","Krypton","83.798","ng",4,18,116,120,3.00,88,1351,1898,"英國","希臘文：隱藏的","用於高速閃光燈與節能雙層玻璃氣體填充。"],
+  [37,"Rb","銣","Rubidium","85.468","am",5,1,312,961,0.82,265,403,1861,"德國","拉丁文：深紅","光譜有鮮紅線，是高精準度原子鐘常用材料。"],
+  [38,"Sr","鍶","Strontium","87.62","ae",5,2,1050,1655,0.95,219,550,1790,"英國","蘇格蘭地名：斯特朗蒂安","煙火中亮紅色的來源，也用於夜光漆。"],
+  [39,"Y","釔","Yttrium","88.906","tm",5,3,1799,3609,1.22,212,600,1794,"芬蘭","瑞典小村：伊特比","與釔相關的雷射與 LED 螢光粉非常重要。"],
+  [40,"Zr","鋯","Zirconium","91.224","tm",5,4,2128,4682,1.33,206,640,1789,"德國","波斯文：金色","極耐高溫與腐蝕，核燃料包殼與人造鑽石來源。"],
+  [41,"Nb","鈮","Niobium","92.906","tm",5,5,2750,5017,1.60,198,652,1801,"英國","希臘神話：尼俄伯","超導磁體關鍵材料，也用於火箭噴嘴合金。"],
+  [42,"Mo","鉬","Molybdenum","95.95","tm",5,6,2896,4912,2.16,190,684,1778,"瑞典","希臘文：似鉛","熔點極高，用於高強度鋼鐵與植物固氮酵素。"],
+  [43,"Tc","鎝","Technetium","[98]","tm",5,7,2430,4538,1.90,183,702,1937,"義大利","希臘文：人造的","第一個人工合成元素，核醫學診斷常用同位素。"],
+  [44,"Ru","釕","Ruthenium","101.07","tm",5,8,2607,4423,2.20,178,710,1844,"俄羅斯","拉丁地名：俄羅斯","鉑系硬金屬，常用於電接點耐磨塗層。"],
+  [45,"Rh","銠","Rhodium","102.91","tm",5,9,2237,3968,2.28,173,720,1803,"英國","希臘文：玫瑰色","最昂貴貴金屬之一，汽車觸媒轉化器核心。"],
+  [46,"Pd","鈀","Palladium","106.42","tm",5,10,1828,3236,2.20,169,804,1803,"英國","小行星：智神星","超強吸氫能力，用於淨化汽車廢氣與催化劑。"],
+  [47,"Ag","銀","Silver","107.87","tm",5,11,1235,2435,1.93,165,731,-1,"古代","古英文：閃亮白銀","所有金屬中導電與導熱性第一名。"],
+  [48,"Cd","鎘","Cadmium","112.41","tm",5,12,594,1040,1.69,161,868,1817,"德國","希臘文：爐甘石","具毒性，早期用於鎳鎘電池與鮮黃顏料。"],
+  [49,"In","銦","Indium","114.82","pm",5,13,430,2345,1.78,156,558,1863,"德國","拉丁文：靛藍光譜","觸控螢幕透明導電層 ITO 必備稀有金屬。"],
+  [50,"Sn","錫","Tin","118.71","pm",5,14,505,2875,1.96,145,709,-1,"古代","古英文：錫","青銅器時代關鍵，也用於食品罐鍍層與焊錫。"],
+  [51,"Sb","銻","Antimony","121.76","md",5,15,904,1860,2.05,133,834,-1,"古代","希臘文：非孤獨","常用作防火阻燃劑與印刷鉛字合金硬化劑。"],
+  [52,"Te","碲","Tellurium","127.60","md",5,16,723,1261,2.10,123,869,1782,"奧地利","拉丁文：大地","稀有的類金屬，用於熱電材料與太陽能電池。"],
+  [53,"I","碘","Iodine","126.90","ha",5,17,387,457,2.66,115,1008,1811,"法國","希臘文：紫羅蘭色","遇澱粉變藍黑色，加熱昇華出紫色蒸氣。"],
+  [54,"Xe","氙","Xenon","131.29","ng",5,18,161,165,2.60,108,1170,1898,"英國","希臘文：陌生人","用於太空離子推進器與超亮汽車頭燈。"],
+  [55,"Cs","銫","Caesium","132.91","am",6,1,302,944,0.79,298,376,1860,"德國","拉丁文：天藍色","定義「1 秒」標準的銫原子鐘核心元素。"],
+  [56,"Ba","鋇","Barium","137.33","ae",6,2,1000,2170,0.89,253,503,1808,"英國","希臘文：沉重的","醫院腸胃 X 光顯影「鋇餐」，煙火呈綠色。"],
+  [57,"La","鑭","Lanthanum","138.91","ln",9,4,1193,3737,1.10,null,538,1839,"瑞典","希臘文：隱藏","鑭系領頭羊，用於高階相機鏡片與氫儲存。"],
+  [58,"Ce","鈰","Cerium","140.12","ln",9,5,1068,3716,1.12,null,534,1803,"德／瑞","矮行星：穀神星","最豐富的稀土元素，打火石摩擦起火核心。"],
+  [59,"Pr","鐠","Praseodymium","140.91","ln",9,6,1208,3793,1.13,247,527,1885,"奧地利","希臘文：韭蔥綠雙生","用於飛機引擎高強度合金與黃綠玻璃。"],
+  [60,"Nd","釹","Neodymium","144.24","ln",9,7,1297,3347,1.14,206,533,1885,"奧地利","希臘文：新雙生","地球上最強永久磁鐵「釹鐵硼」的靈魂！"],
+  [61,"Pm","鉕","Promethium","[145]","ln",9,8,1315,3273,1.13,205,540,1945,"美國","希臘神話：普羅米修斯","鑭系中唯一的放射性元素，用於核電池。"],
+  [62,"Sm","釤","Samarium","150.36","ln",9,9,1345,2067,1.17,238,545,1879,"法國","礦物：釤礦","耐高溫釤鈷磁鐵與中子吸收材料。"],
+  [63,"Eu","銪","Europium","151.96","ln",9,10,1099,1802,1.20,231,547,1901,"法國","洲名：歐洲","讓歐元鈔票在紫外光下發出防偽紅光的關鍵。"],
+  [64,"Gd","釓","Gadolinium","157.25","ln",9,11,1585,3546,1.20,233,593,1880,"瑞士","科學家：加多林","醫院 MRI 核磁共振顯影劑與極強磁熱效應。"],
+  [65,"Tb","鋱","Terbium","158.93","ln",9,12,1629,3503,1.20,225,566,1843,"瑞典","瑞典小村：伊特比","發出翠綠螢光，常見於螢幕與省電燈管。"],
+  [66,"Dy","鏑","Dysprosium","162.50","ln",9,13,1680,2840,1.22,228,573,1886,"法國","希臘文：難以獲得","提高電動車馬達磁鐵在高溫下的抗退磁能力。"],
+  [67,"Ho","鈥","Holmium","164.93","ln",9,14,1734,2993,1.23,226,581,1878,"瑞士","拉丁地名：斯德哥爾摩","具有自然元素中最強的磁場集中能力。"],
+  [68,"Er","鉺","Erbium","167.26","ln",9,15,1802,3141,1.24,226,589,1843,"瑞典","瑞典小村：伊特比","海底網路光纖訊號放大器的核心元素！"],
+  [69,"Tm","銩","Thulium","168.93","ln",9,16,1818,2223,1.25,222,597,1879,"瑞典","古北歐地名：圖勒","攜帶式 X 光機與雷射醫療設備使用。"],
+  [70,"Yb","鐿","Ytterbium","173.05","ln",9,17,1097,1469,1.10,222,603,1878,"瑞士","瑞典小村：伊特比","新一代光學晶格鐘用它刷新計時精準紀錄。"],
+  [71,"Lu","鎦","Lutetium","174.97","ln",9,18,1925,3675,1.27,217,524,1907,"法／奧","拉丁地名：巴黎","鑭系中最重且最硬的稀土金屬，PET 掃描用。"],
+  [72,"Hf","鉿","Hafnium","178.49","tm",6,4,2506,4876,1.30,208,659,1923,"丹／荷","拉丁地名：哥本哈根","能強力吸收中子，用於核子潛艇控制棒與晶片。"],
+  [73,"Ta","鉭","Tantalum","180.95","tm",6,5,3290,5731,1.50,200,761,1802,"瑞典","希臘神話：坦塔羅斯","手機微型高容量電容器與抗酸化工設備。"],
+  [74,"W","鎢","Tungsten","183.84","tm",6,6,3695,5828,2.36,193,770,1783,"西班牙","瑞典文：重石","所有純金屬熔點最高（3422°C），傳統燈絲用。"],
+  [75,"Re","錸","Rhenium","186.21","tm",6,7,3459,5869,1.90,188,760,1925,"德國","拉丁河名：萊茵河","極罕見高熔點金屬，用於噴射機渦輪葉片。"],
+  [76,"Os","鋨","Osmium","190.23","tm",6,8,3306,5285,2.20,185,840,1803,"英國","希臘文：氣味","自然界密度最高的元素，鋼筆尖超耐磨合金。"],
+  [77,"Ir","銥","Iridium","192.22","tm",6,9,2719,4701,2.20,180,880,1803,"英國","希臘女神：彩虹","恐龍滅絕撞擊層富含銥元素，超耐腐蝕。"],
+  [78,"Pt","鉑","Platinum","195.08","tm",6,10,2041,4098,2.28,177,870,1735,"西班牙","西文：小銀子","高貴「白金」，用於頂級珠寶與抗癌藥順鉑。"],
+  [79,"Au","金","Gold","196.97","tm",6,11,1337,3129,2.54,174,890,-1,"古代","古英文：黃色閃光","延展性最強，幾乎永不生鏽，也是晶片導線。"],
+  [80,"Hg","汞","Mercury","200.59","tm",6,12,234,630,2.00,171,1007,-1,"古代","羅馬神：墨丘利（水星）","常溫下唯一的液態金屬，但具神經毒性。"],
+  [81,"Tl","鉈","Thallium","204.38","pm",6,13,577,1746,1.62,156,589,1861,"英國","希臘文：嫩綠枝","光譜有翠綠亮線，劇毒，曾用於老鼠藥。"],
+  [82,"Pb","鉛","Lead","207.2","pm",6,14,601,2022,2.33,154,716,-1,"古代","古英文：重鉛","密度大且能擋 X 光輻射，用於汽車鉛酸電池。"],
+  [83,"Bi","鉍","Bismuth","208.98","pm",6,15,544,1837,2.02,143,703,1753,"法國","德文：白色物質","冷卻結晶能形成絕美彩虹階梯晶體！"],
+  [84,"Po","釙","Polonium","[209]","pm",6,16,527,1235,2.00,135,812,1898,"法／波","居禮夫人故鄉：波蘭","極強放射性元素，由居禮夫婦發現命名。"],
+  [85,"At","砈","Astatine","[210]","ha",6,17,575,610,2.20,127,890,1940,"美國","希臘文：不穩定的","地殼最稀有的天然元素之一，總量不到 30 克。"],
+  [86,"Rn","氡","Radon","[222]","ng",6,18,202,211,2.20,120,1037,1900,"德國","源自：鐳（Radium）","無色放射性惰性氣體，地底岩石衰變產生。"],
+  [87,"Fr","鍅","Francium","[223]","am",7,1,300,950,0.70,null,380,1939,"法國","國名：法國","極不穩定鹼金屬，半衰期僅 22 分鐘。"],
+  [88,"Ra","鐳","Radium","[226]","ae",7,2,973,2010,0.90,null,509,1898,"法／波","拉丁文：射線","居禮夫婦從瀝青鈾礦提煉出的發光放射性元素。"],
+  [89,"Ac","錒","Actinium","[227]","ac",10,4,1323,3471,1.10,null,499,1899,"法國","希臘文：射線","錒系之首，在黑暗中會因電離空氣發出微藍光。"],
+  [90,"Th","釷","Thorium","232.04","ac",10,5,2023,5061,1.30,null,587,1829,"瑞典","北歐雷神：索爾","潛力巨大的下一代潔淨核電燃料候選。"],
+  [91,"Pa","鏷","Protactinium","231.04","ac",10,6,1841,4300,1.50,null,568,1913,"德國","希臘文：錒之母","放射性強且稀有，衰變會生成錒元素。"],
+  [92,"U","鈾","Uranium","238.03","ac",10,7,1405,4404,1.38,null,598,1789,"德國","行星：天王星","核能發電廠與古代黃綠螢光玻璃的關鍵原料。"],
+  [93,"Np","錼","Neptunium","[237]","ac",10,8,917,4273,1.36,null,605,1940,"美國","行星：海王星","第一個被人工合成出來的超鈾元素。"],
+  [94,"Pu","鈽","Plutonium","[244]","ac",10,9,912,3501,1.28,null,585,1940,"美國","矮行星：冥王星","深空探測器（如航海家號、毅力號）核電池燃料。"],
+  [95,"Am","鋂","Americium","[243]","ac",10,10,1449,2880,1.13,null,578,1944,"美國","洲名：美洲","家用煙霧偵測器裡面就有極微量的鋂-241！"],
+  [96,"Cm","鋦","Curium","[247]","ac",10,11,1613,3383,1.28,null,581,1944,"美國","科學家：居禮夫婦","火星探測車用來分析岩石成分的 α 射線源。"],
+  [97,"Bk","鉳","Berkelium","[247]","ac",10,12,1259,2900,1.30,null,601,1949,"美國","地名：美國柏克萊","人工合成元素，曾被用來合成 117 號元素。"],
+  [98,"Cf","鉲","Californium","[251]","ac",10,13,1173,1743,1.30,null,608,1950,"美國","地名：美國加州","極強中子源，用於啟動核反應爐與探勘石油。"],
+  [99,"Es","鑀","Einsteinium","[252]","ac",10,14,1133,1269,1.30,null,619,1952,"美國","科學家：愛因斯坦","首次在氫彈試爆的珊瑚碎片中被發現。"],
+  [100,"Fm","鐨","Fermium","[257]","ac",10,15,1800,null,1.30,null,627,1952,"美國","科學家：費米","紀念建造首座核反應爐的物理學家費米。"],
+  [101,"Md","鍆","Mendelevium","[258]","ac",10,16,1100,null,1.30,null,635,1955,"美國","科學家：門得列夫","向元素週期表之父門得列夫致敬命名。"],
+  [102,"No","鍩","Nobelium","[259]","ac",10,17,1100,null,1.30,null,642,1966,"俄／瑞","科學家：諾貝爾","紀念諾貝爾獎創辦人阿佛烈·諾貝爾。"],
+  [103,"Lr","鐒","Lawrencium","[266]","ac",10,18,1900,null,1.30,null,470,1961,"美國","科學家：勞倫斯","紀念迴旋加速器發明者歐內斯特·勞倫斯。"],
+  [104,"Rf","鑪","Rutherfordium","[267]","tm",7,4,2400,5800,null,null,580,1964,"俄／美","科學家：拉塞福","紀念發現原子核模型的拉塞福。"],
+  [105,"Db","𨧀","Dubnium","[268]","tm",7,5,null,null,null,null,null,1967,"俄／美","地名：俄羅斯杜布納","超重人工合成元素，壽命極短。"],
+  [106,"Sg","𨭎","Seaborgium","[269]","tm",7,6,null,null,null,null,null,1974,"美國","科學家：西博格","罕見在科學家在世時便以他命名的元素。"],
+  [107,"Bh","𨨏","Bohrium","[270]","tm",7,7,null,null,null,null,null,1981,"德國","科學家：波耳","紀念提出原子軌道模型的尼爾斯·波耳。"],
+  [108,"Hs","𨭆","Hassium","[277]","tm",7,8,null,null,null,null,null,1984,"德國","地名：德國黑森州","極重合成過渡金屬，預測密度超高。"],
+  [109,"Mt","䥑","Meitnerium","[278]","tm",7,9,null,null,null,null,null,1982,"德國","科學家：莉澤·邁特納","紀念核分裂理論先驅女物理學家邁特納。"],
+  [110,"Ds","鐽","Darmstadtium","[281]","tm",7,10,null,null,null,null,null,1994,"德國","地名：達姆施塔特","在德國重離子研究中心合成。"],
+  [111,"Rg","錀","Roentgenium","[282]","tm",7,11,null,null,null,null,null,1994,"德國","科學家：倫琴","紀念發現 X 射線的物理學家倫琴。"],
+  [112,"Cn","鎶","Copernicium","[285]","tm",7,12,null,357,null,null,null,1996,"德國","科學家：哥白尼","紀念提出日心說的天文學家哥白尼。"],
+  [113,"Nh","鉨","Nihonium","[286]","pm",7,13,700,1400,null,null,705,2004,"日本","日文國名：日本","亞洲首次發現並獲命名權的化學元素！"],
+  [114,"Fl","鈇","Flerovium","[289]","pm",7,14,null,null,null,null,824,1998,"俄／美","科學家：弗廖羅夫","科學家懷疑它位於「穩定島」邊緣。"],
+  [115,"Mc","鏌","Moscovium","[290]","pm",7,15,670,1400,null,null,538,2003,"俄／美","地名：莫斯科州","僅存在數百毫秒的超重人造元素。"],
+  [116,"Lv","鉝","Livermorium","[293]","pm",7,16,709,1085,null,null,664,2000,"俄／美","美國實驗室：利佛摩","由俄羅斯與美國實驗室共同合成。"],
+  [117,"Ts","鿬","Tennessine","[294]","ha",7,17,723,883,null,null,743,2010,"俄／美","地名：美國田納西州","最新填入第七週期的倒數第二個元素。"],
+  [118,"Og","鿫","Oganesson","[294]","ng",7,18,325,450,null,null,860,2002,"俄／美","科學家：奧加涅相","目前週期表最後一格，預測受相對論效應影響可能為固體。"]
+];
+
+// Rare character phonetic hints for Taiwan readers
+const PHONETIC = {
+  113: "ㄋㄧˇ", 114: "ㄈㄨ", 115: "ㄇㄛˋ", 116: "ㄌㄧˋ", 117: "ㄊㄧㄢˊ", 118: "ㄠˋ",
+  105: "ㄉㄨˋ", 106: "ㄒㄧ", 107: "ㄅㄛ", 108: "ㄏㄟ", 109: "ㄇㄞˋ", 110: "ㄉㄚˊ", 111: "ㄌㄨㄣˊ", 112: "ㄍㄜ"
+};
+
+// Categories metadata
+const CAT_META = {
+  am: { name: "鹼金屬", cls: "cat-am", desc: "第1族（不含氫），軟而活潑，遇水放氫氣，最外層 1 個價電子。" },
+  ae: { name: "鹼土金屬", cls: "cat-ae", desc: "第2族，銀白金屬，最外層 2 個價電子，常形成 +2 離子。" },
+  tm: { name: "過渡金屬", cls: "cat-tm", desc: "第3–12族（d區），硬而耐用、熔點高、常見多彩化合物與催化劑。" },
+  pm: { name: "後過渡金屬", cls: "cat-pm", desc: "p區金屬，相較過渡金屬更軟、熔點較低，如鋁、錫、鉛。" },
+  md: { name: "類金屬", cls: "cat-md", desc: "介於金屬與非金屬之間，沿階梯線分布，常作為半導體材料。" },
+  nm: { name: "非金屬", cls: "cat-nm", desc: "多為氣體或脆性固體，不易導電，構成生命與大氣。" },
+  ha: { name: "鹵素", cls: "cat-ha", desc: "第17族，最外層 7 個價電子，極易搶 1 個電子形成鹽類。" },
+  ng: { name: "惰性氣體", cls: "cat-ng", desc: "第18族，最外層已滿（2或8），極穩定不易反應。" },
+  ln: { name: "鑭系(稀土)", cls: "cat-ln", desc: "第6週期 f 區，磁光性質突出，是磁鐵、雷射與螢幕靈魂。" },
+  ac: { name: "錒系", cls: "cat-ac", desc: "第7週期 f 區，全部具放射性，含核能燃料鈾、鈽與人造元素。" }
+};
+
+// Metal type map
+function getMetalClass(el) {
+  if (el.cat === "md") return "metalloid";
+  if (["nm","ha","ng"].includes(el.cat)) return "nonmetal";
+  return "metal";
+}
+
+// Orbital block map (s / p / d / f)
+function getOrbitalBlock(el) {
+  if (el.z === 2) return "s"; // He fills 1s2
+  if (el.col <= 2) return "s";
+  if (el.row >= 9) return "f";
+  if (el.col >= 3 && el.col <= 12) return "d";
+  return "p";
+}
+
+// Exact Aufbau + standard ground-state exceptions electron configuration calculator
+const ORBITAL_ORDER = [
+  ["1s",2,1],["2s",2,2],["2p",6,2],["3s",2,3],["3p",6,3],["4s",2,4],
+  ["3d",10,3],["4p",6,4],["5s",2,5],["4d",10,4],["5p",6,5],["6s",2,6],
+  ["4f",14,4],["5d",10,5],["6p",6,6],["7s",2,7],["5f",14,5],["6d",10,6],["7p",6,7]
+];
+const EXCEPTIONS = {
+  24: {core:"[Ar]", rest:"3d5 4s1", shells:[2,8,13,1]},
+  29: {core:"[Ar]", rest:"3d10 4s1", shells:[2,8,18,1]},
+  41: {core:"[Kr]", rest:"4d4 5s1", shells:[2,8,18,12,1]},
+  42: {core:"[Kr]", rest:"4d5 5s1", shells:[2,8,18,13,1]},
+  44: {core:"[Kr]", rest:"4d7 5s1", shells:[2,8,18,15,1]},
+  45: {core:"[Kr]", rest:"4d8 5s1", shells:[2,8,18,16,1]},
+  46: {core:"[Kr]", rest:"4d10",    shells:[2,8,18,18]},
+  47: {core:"[Kr]", rest:"4d10 5s1", shells:[2,8,18,18,1]},
+  57: {core:"[Xe]", rest:"5d1 6s2", shells:[2,8,18,18,9,2]},
+  58: {core:"[Xe]", rest:"4f1 5d1 6s2", shells:[2,8,18,19,9,2]},
+  64: {core:"[Xe]", rest:"4f7 5d1 6s2", shells:[2,8,18,25,9,2]},
+  78: {core:"[Xe]", rest:"4f14 5d9 6s1", shells:[2,8,18,32,17,1]},
+  79: {core:"[Xe]", rest:"4f14 5d10 6s1", shells:[2,8,18,32,18,1]},
+  89: {core:"[Rn]", rest:"6d1 7s2", shells:[2,8,18,32,18,9,2]},
+  90: {core:"[Rn]", rest:"6d2 7s2", shells:[2,8,18,32,18,10,2]},
+  91: {core:"[Rn]", rest:"5f2 6d1 7s2", shells:[2,8,18,32,20,9,2]},
+  92: {core:"[Rn]", rest:"5f3 6d1 7s2", shells:[2,8,18,32,21,9,2]},
+  93: {core:"[Rn]", rest:"5f4 6d1 7s2", shells:[2,8,18,32,22,9,2]},
+  96: {core:"[Rn]", rest:"5f7 6d1 7s2", shells:[2,8,18,32,25,9,2]},
+  103:{core:"[Rn]", rest:"5f14 7s2 7p1", shells:[2,8,18,32,32,8,3]}
+};
+
+const NOBLE_CORES = [[86,"[Rn]"],[54,"[Xe]"],[36,"[Kr]"],[18,"[Ar]"],[10,"[Ne]"],[2,"[He]"]];
+const SUP = {"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
+const toSup = s => String(s).replace(/\d/g, d => SUP[d]);
+
+function computeConfig(z) {
+  if (EXCEPTIONS[z]) {
+    const e = EXCEPTIONS[z];
+    const fmt = e.rest.split(" ").map(p => p.replace(/(\d+)$/, m => toSup(m))).join(" ");
+    return { short: `${e.core} ${fmt}`, rawRest: e.rest, shells: e.shells, isException: true };
+  }
+  let rem = z;
+  const shells = [];
+  const full = [];
+  for (const [orb, cap, n] of ORBITAL_ORDER) {
+    if (rem <= 0) break;
+    const take = Math.min(cap, rem);
+    rem -= take;
+    full.push([orb, take, n]);
+    shells[n - 1] = (shells[n - 1] || 0) + take;
+  }
+  // Short noble core
+  let coreZ = 0, coreSym = "";
+  for (const [nz, ns] of NOBLE_CORES) {
+    if (z > nz) { coreZ = nz; coreSym = ns; break; }
+  }
+  let skipped = 0;
+  const restParts = [];
+  for (const [orb, take] of full) {
+    if (skipped < coreZ) { skipped += take; continue; }
+    restParts.push(orb + toSup(take));
+  }
+  const shortStr = coreSym ? `${coreSym} ${restParts.join(" ")}` : restParts.join(" ");
+  return { short: shortStr, rawRest: restParts.join(" "), shells, isException: false };
+}
+
+// Build rich elements array
+const ELEMENTS = RAW_ELEMENTS.map(r => {
+  const [z, sym, zh, en, mass, cat, row, col, mp, bp, eneg, rad, ie, year, nat, etym, fact] = r;
+  const cfg = computeConfig(z);
+  const period = row <= 7 ? row : (row === 9 ? 6 : 7);
+  const group = row <= 7 ? col : (row === 9 ? "鑭系" : "錒系");
+  return {
+    z, sym, zh, en, mass, cat, row, col, period, group,
+    mp, bp, eneg, rad, ie, year, nat, etym, fact,
+    shells: cfg.shells,
+    config: cfg.short,
+    isException: cfg.isException,
+    valence: cfg.shells[cfg.shells.length - 1],
+    block: getOrbitalBlock({z, row, col}),
+    metalType: getMetalClass({cat}),
+    phonetic: PHONETIC[z] || ""
+  };
+});
+
+const BY_Z = Object.fromEntries(ELEMENTS.map(e => [e.z, e]));
+
+// Group insights
+const GROUP_INFO = {
+  1: "第 1 族（IA · 鹼金屬，氫除外）：最外層皆有 1 個價電子，極易失去 1 個電子，性質相似！越往下電子層越多、反應越劇烈。",
+  2: "第 2 族（IIA · 鹼土金屬）：最外層皆有 2 個價電子，常見 +2 價離子，多存於礦物與骨骼（鈣）中。",
+  3: "第 3 族（IIIB）：含鈧、釔，下方延伸出整個鑭系與錒系（f 區內過渡金屬）。",
+  4: "第 4 族（IVB）：高熔點抗腐蝕過渡金屬（如鈦、鋯、鉿）。",
+  5: "第 5 族（VB）：耐高溫與超導特性金屬（釩、鈮、鉭）。",
+  6: "第 6 族（VIB）：含極高熔點的鎢（3422°C）與防鏽顯色的鉻。",
+  7: "第 7 族（VIIB）：含錳與首個人工元素鎝。",
+  8: "第 8 族（VIII）：包含地球工業支柱「鐵」與密度之王「鋨」。",
+  9: "第 9 族（VIII）：含鈷、銠、銥，常用作催化劑與耐磨合金。",
+  10: "第 10 族（VIII）：含鎳、鈀、鉑（白金），抗腐蝕與催化力極強。",
+  11: "第 11 族（IB · 貨幣金屬）：銅、銀、金！導電導熱極佳且穩定不易氧化。",
+  12: "第 12 族（IIB）：鋅、鎘、汞，d 軌域填滿，熔點相對較低（汞常溫為液態）。",
+  13: "第 13 族（IIIA · 硼族）：價電子數 3，從類金屬硼過渡到鋁、鎵等後過渡金屬。",
+  14: "第 14 族（IVA · 碳族）：價電子數 4！碳造就有機生命，矽與鍺驅動現代半導體。",
+  15: "第 15 族（VA · 氮族）：價電子數 5，涵蓋氣體氮、固體磷到金屬鉍。",
+  16: "第 16 族（VIA · 氧族）：價電子數 6，氧與硫容易得到 2 個電子。",
+  17: "第 17 族（VIIA · 鹵素）：最外層有 7 個價電子，最愛搶 1 個電子！從氟→氯→溴→碘，常溫狀態由氣→液→固。",
+  18: "第 18 族（0族 · 惰性氣體）：最外層已填滿（氦 2、其餘 8），穩定不易跟別人發生化學反應。"
+};
+
+// Discovery nationality simplified color groups
+function getNatGroup(nat) {
+  if (nat.includes("古代")) return { k: "古代", color: "#c9a87c" };
+  if (nat.includes("英")) return { k: "英國", color: "#7ba3d9" };
+  if (nat.includes("德")) return { k: "德國", color: "#e89d6b" };
+  if (nat.includes("法")) return { k: "法國", color: "#9c9ee0" };
+  if (nat.includes("瑞") && !nat.includes("瑞士")) return { k: "瑞典", color: "#edd06b" };
+  if (nat.includes("美") && !nat.includes("俄")) return { k: "美國", color: "#e07b8a" };
+  if (nat.includes("俄") || nat.includes("波")) return { k: "俄/合", color: "#c88ec9" };
+  if (nat.includes("日本")) return { k: "日本", color: "#e86a6a" };
+  return { k: "其他", color: "#7cc2ae" };
+}
+
+// =========================================================================
+// 2. SOUND ENGINE (Subtle tactile magnetic "喀噠" snap via Web Audio)
+// =========================================================================
+let soundEnabled = true;
+let audioCtx = null;
+
+function playSnap(freq = 640, dur = 0.045, gainAmt = 0.07) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.42, t + dur);
+    g.gain.setValueAtTime(gainAmt, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch (e) {}
+}
+
+// =========================================================================
+// 3. STATE MANAGEMENT
+// =========================================================================
+const state = {
+  mode: "category",      // category | metal | trend | state | orbital | history | puzzle
+  face: "zh",            // zh | en | etym | nat | config | bohr
+  trendKey: "rad",       // rad | eneg | ie | shells
+  tempK: 298,            // room temperature 25°C
+  historyYear: 2026,     // timeline year
+  historyColorByNat: false,
+  selectedZ: 6,          // default Carbon
+  level: "jr",           // elem | jr | sr
+  hlGroup: null,         // 1..18
+  hlPeriod: null,        // 1..7
+  hlCategory: null,      // cat code
+  search: "",
+  // 3D cube rotation
+  rotX: -14,
+  rotY: 18,
+  activeCubeFace: "front",
+  // Puzzle state
+  puzzlePool: [],        // Zs removed from board
+  puzzlePlaced: {},      // z -> true
+  puzzleSelectedZ: null,
+  puzzleHintZ: null
+};
+
+const PUZZLE_CLUES = {
+  1:  { z:1,  hint:"第 1 週期、第 1 族：最輕的非金屬元素，只有 1 個質子與 1 個電子，是宇宙最豐富的元素。" },
+  2:  { z:2,  hint:"第 1 週期、第 18 族：最輕的惰性氣體，第一層僅 2 個電子就填滿穩定了！" },
+  6:  { z:6,  hint:"第 2 週期、第 14 族：有 2 層電子、4 個價電子，是所有生命有機分子與鑽石的骨架。" },
+  8:  { z:8,  hint:"第 2 週期、第 16 族：有 2 層電子、6 個價電子，占地球大氣約 21%，助燃且供呼吸。" },
+  9:  { z:9,  hint:"第 2 週期、第 17 族：電負度最強的鹵素（3.98），最外層 7 個電子只差 1 個就滿了。" },
+  11: { z:11, hint:"第 3 週期、第 1 族：鹼金屬，3 層電子 [2,8,1]，遇水會劇烈反應，跟氯組成食鹽。" },
+  14: { z:14, hint:"第 3 週期、第 14 族：碳的同族弟弟，位於類金屬階梯線上，是半導體晶片主角。" },
+  17: { z:17, hint:"第 3 週期、第 17 族：黃綠色鹵素氣體，用來殺菌泳池與自來水，跟鈉結合成食鹽。" },
+  19: { z:19, hint:"第 4 週期、第 1 族：鈉的親兄弟！電子殼層多一層（4 層），遇水反應比鈉更劇烈。" },
+  26: { z:26, hint:"第 4 週期、第 8 族：過渡金屬代表，血紅素與人類鋼鐵文明的核心元素。" },
+  29: { z:29, hint:"第 4 週期、第 11 族：紅褐色過渡金屬，導電性極佳，是電線與古文明青銅原料。" },
+  79: { z:79, hint:"第 6 週期、第 11 族：銅銀金家族大哥，永不生鏽、延展性最強的貴金屬。" },
+  80: { z:80, hint:"第 6 週期、第 12 族：常溫下唯一的液態金屬（水銀）。" },
+  35: { z:35, hint:"第 4 週期、第 17 族：常溫下唯一的液態非金屬，紅棕色鹵素。" }
+};
+
+// =========================================================================
+// 4. HELPER RENDERERS (Bohr SVG, Heatmaps, State at Temp)
+// =========================================================================
+function getStateAtTemp(el, tempK) {
+  if (el.mp === null && el.bp === null) return "unknown";
+  if (el.mp !== null && tempK < el.mp) return "solid";
+  if (el.bp !== null && tempK >= el.bp) return "gas";
+  if (el.mp !== null && el.bp !== null && tempK >= el.mp && tempK < el.bp) return "liquid";
+  if (el.mp !== null && tempK >= el.mp && el.bp === null) return "liquid";
+  return "unknown";
+}
+
+function makeBohrSVG(shells, size = 100, color = "currentColor", animated = true) {
+  const cx = size / 2, cy = size / 2;
+  const maxR = size * 0.44;
+  const minR = size * 0.16;
+  const n = shells.length;
+  let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">`;
+  // nucleus
+  svg += `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, size * 0.068)}" fill="${color}" opacity="0.92"/>`;
+  shells.forEach((cnt, idx) => {
+    const r = n === 1 ? maxR * 0.65 : minR + ((maxR - minR) * idx) / (n - 1);
+    const dur = 8 + idx * 5;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${size < 45 ? 0.9 : 1.1}" opacity="0.45"/>`;
+    if (animated && size >= 60) {
+      svg += `<g class="orbit-spin" style="--dur:${dur}s; animation-direction:${idx % 2 ? 'reverse' : 'normal'};">`;
+    }
+    const dotR = size < 45 ? (n > 5 ? 1.5 : 2) : (n > 5 ? 2.1 : 2.8);
+    // cap rendered dots visually on ultra-tiny cell SVGs if needed, full count on cube
+    const drawCount = size < 45 ? Math.min(cnt, 12) : cnt;
+    for (let i = 0; i < drawCount; i++) {
+      const ang = (Math.PI * 2 * i) / drawCount - Math.PI / 2;
+      const x = cx + r * Math.cos(ang);
+      const y = cy + r * Math.sin(ang);
+      svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dotR}" fill="${color}"/>`;
+    }
+    if (animated && size >= 60) svg += `</g>`;
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+// Heatmap color interpolation (readable light text / dark text automatic)
+function lerpColor(val, min, max, c1, c2) {
+  if (val === null || val === undefined || isNaN(val)) return { bg: "var(--secondary)", fg: "var(--muted-foreground)" };
+  const t = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+  const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+  const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return { bg: `rgb(${r},${g},${b})`, fg: lum > 0.57 ? "#14181f" : "#f8fafc" };
+}
+
+function getTileStyle(el) {
+  if (state.mode === "category") {
+    return { cls: CAT_META[el.cat].cls, style: "" };
+  }
+  if (state.mode === "metal") {
+    if (el.metalType === "metal")     return { cls: "", style: "background:#7aa8d8;color:#0b2038;" };
+    if (el.metalType === "metalloid") return { cls: "", style: "background:#a8c97f;color:#192b07;" };
+    return { cls: "", style: "background:#f2cf66;color:#332603;" };
+  }
+  if (state.mode === "orbital") {
+    const map = {
+      s: "background:#e87a6a;color:#2b100d;",
+      p: "background:#f2cf66;color:#332603;",
+      d: "background:#7aa8d8;color:#0b2038;",
+      f: "background:#c59de0;color:#261036;"
+    };
+    return { cls: "", style: map[el.block] };
+  }
+  if (state.mode === "state") {
+    const st = getStateAtTemp(el, state.tempK);
+    if (st === "solid")  return { cls: "", style: "background:#6d94c2;color:#091a2e;" };
+    if (st === "liquid") return { cls: "", style: "background:#4ab8a6;color:#05241f;" };
+    if (st === "gas")    return { cls: "", style: "background:#f0a868;color:#331802;" };
+    return { cls: "", style: "background:var(--secondary);color:var(--muted-foreground);" };
+  }
+  if (state.mode === "trend") {
+    if (state.trendKey === "rad") {
+      const c = lerpColor(el.rad, 31, 298, [238, 244, 255], [37, 99, 195]);
+      return { cls: "", style: `background:${c.bg};color:${c.fg};` };
+    }
+    if (state.trendKey === "eneg") {
+      const c = lerpColor(el.eneg, 0.7, 3.98, [254, 245, 214], [198, 66, 48]);
+      return { cls: "", style: `background:${c.bg};color:${c.fg};` };
+    }
+    if (state.trendKey === "ie") {
+      const c = lerpColor(el.ie, 376, 2372, [232, 248, 240], [18, 118, 92]);
+      return { cls: "", style: `background:${c.bg};color:${c.fg};` };
+    }
+    if (state.trendKey === "shells") {
+      const c = lerpColor(el.shells.length, 1, 7, [242, 238, 252], [92, 68, 168]);
+      return { cls: "", style: `background:${c.bg};color:${c.fg};` };
+    }
+  }
+  if (state.mode === "history") {
+    if (state.historyColorByNat) {
+      const ng = getNatGroup(el.nat);
+      return { cls: "", style: `background:${ng.color};color:#1a1e24;` };
+    }
+    const y = el.year === -1 ? 1600 : el.year;
+    if (y > state.historyYear) {
+      return { cls: "", style: "background:var(--background);color:var(--muted-foreground);opacity:0.25;border:1px dashed var(--border);" };
+    }
+    if (el.year === -1) return { cls: "", style: "background:#c9a87c;color:#2b1e0a;" };
+    const c = lerpColor(y, 1669, 2010, [245, 215, 130], [74, 144, 198]);
+    return { cls: "", style: `background:${c.bg};color:${c.fg};` };
+  }
+  return { cls: CAT_META[el.cat].cls, style: "" };
+}
+
+function getTileInnerHTML(el) {
+  const f = state.face;
+  if (f === "zh") {
+    const ph = el.phonetic ? `<span class="text-[8px] opacity-70 ml-0.5">${el.phonetic}</span>` : "";
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[10px] font-mono opacity-80">
+        <span>${el.z}</span><span>${el.sym}</span>
+      </div>
+      <div class="text-base sm:text-lg font-extrabold leading-none tracking-tight my-0.5 flex items-baseline justify-center">${el.zh}${ph}</div>
+      <div class="text-[9px] font-mono opacity-75 truncate w-full text-center">${el.mass}</div>
+    `;
+  }
+  if (f === "en") {
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[10px] font-mono opacity-80">
+        <span>${el.z}</span><span>${el.zh}</span>
+      </div>
+      <div class="text-base sm:text-lg font-extrabold leading-none tracking-tight my-0.5 text-center">${el.sym}</div>
+      <div class="text-[8.5px] opacity-80 truncate w-full text-center">${el.en}</div>
+    `;
+  }
+  if (f === "etym") {
+    const shortEtym = el.etym.includes("：") ? el.etym.split("：")[1] : el.etym;
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[9px] font-mono opacity-75">
+        <span>${el.z}</span><span>${el.sym}</span>
+      </div>
+      <div class="text-[10px] font-bold leading-tight text-center line-clamp-2 my-auto">${shortEtym}</div>
+    `;
+  }
+  if (f === "nat") {
+    const yr = el.year === -1 ? "古代" : el.year;
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[9px] font-mono opacity-75">
+        <span>${el.z}</span><span>${el.zh}</span>
+      </div>
+      <div class="text-[11px] font-extrabold leading-tight text-center">${el.nat}</div>
+      <div class="text-[9px] font-mono opacity-80 text-center">${yr}</div>
+    `;
+  }
+  if (f === "config") {
+    const last = el.config.replace(/^\[[A-Za-z]+\]\s*/, "");
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[9px] font-mono opacity-75">
+        <span>${el.z} ${el.sym}</span><span>${el.shells.length}層</span>
+      </div>
+      <div class="text-[9.5px] font-mono font-bold leading-tight text-center my-auto break-all">${last}</div>
+    `;
+  }
+  if (f === "bohr") {
+    return `
+      <div class="flex items-center justify-between w-full leading-none text-[9px] font-mono opacity-80">
+        <span>${el.z}</span><span>${el.zh}</span>
+      </div>
+      <div class="flex items-center justify-center my-auto">${makeBohrSVG(el.shells, 32, "currentColor", false)}</div>
+    `;
+  }
+  return "";
+}
+
+// Metric badge overlay for Trend / State modes
+function getSubMetricText(el) {
+  if (state.mode === "trend") {
+    if (state.trendKey === "rad") return el.rad ? `${el.rad}pm` : "—";
+    if (state.trendKey === "eneg") return el.eneg ? `${el.eneg}` : "—";
+    if (state.trendKey === "ie") return el.ie ? `${el.ie}` : "—";
+    if (state.trendKey === "shells") return `${el.shells.length}層`;
+  }
+  if (state.mode === "state") {
+    const s = getStateAtTemp(el, state.tempK);
+    return s === "solid" ? "固" : s === "liquid" ? "液" : s === "gas" ? "氣" : "?";
+  }
+  return null;
+}
+
+// =========================================================================
+// 5. SUB-TOOLBAR & INSIGHT RENDERING
+// =========================================================================
+function renderSubToolbar() {
+  const el = document.getElementById("subToolbar");
+  if (state.mode === "category") {
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5">
+      <span class="text-[var(--muted-foreground)] mr-1">點選家族篩選：</span>
+      ${Object.entries(CAT_META).map(([k, m]) => `
+        <button data-cat="${k}" class="cat-chip px-2 py-0.5 rounded-full text-[11px] font-semibold transition border border-black/15 ${m.cls} ${state.hlCategory && state.hlCategory !== k ? 'opacity-35' : ''} ${state.hlCategory === k ? 'ring-2 ring-[var(--primary)] ring-offset-1' : ''}">
+          ${m.name}
+        </button>
+      `).join("")}
+    </div>`;
+    el.querySelectorAll(".cat-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        playSnap(600);
+        const k = btn.dataset.cat;
+        state.hlCategory = state.hlCategory === k ? null : k;
+        state.hlGroup = null; state.hlPeriod = null;
+        if (state.hlCategory) {
+          showInsight(`<strong>${CAT_META[k].name}：</strong>${CAT_META[k].desc}`);
+        } else {
+          hideInsight();
+        }
+        renderSubToolbar();
+        renderGrid();
+      });
+    });
+    return;
+  }
+
+  if (state.mode === "metal") {
+    el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#7aa8d8;color:#0b2038;">金屬（左下方，約 80%：導電、延展）</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#a8c97f;color:#192b07;">類金屬（階梯邊界：半導體特性）</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#f2cf66;color:#332603;">非金屬（右上方＋氫：絕緣、多氣態或脆固態）</span>
+      </div>
+      <span class="text-[11px] text-[var(--muted-foreground)]">黑色粗線標示出經典的「金屬／非金屬階梯分界線」。</span>
+    </div>`;
+    return;
+  }
+
+  if (state.mode === "orbital") {
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-2">
+      <span class="text-[var(--muted-foreground)]">依最後填入電子的軌域分區（高中必學）：</span>
+      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#e87a6a;color:#2b100d;">s 區（第1–2族＋He，活潑金屬）</span>
+      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#f2cf66;color:#332603;">p 區（第13–18族，非金屬與類金屬在這）</span>
+      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#7aa8d8;color:#0b2038;">d 區（第3–12族，過渡金屬）</span>
+      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#c59de0;color:#261036;">f 區（鑭系＆錒系，稀土與放射性）</span>
+    </div>`;
+    return;
+  }
+
+  if (state.mode === "trend") {
+    const info = {
+      rad: "左 → 右縮小（同週期質子增多，拉緊電子）；上 → 下變大（電子層數增加）。",
+      eneg: "搶電子能力：左下（銫 Cs）最小，右上（氟 F = 3.98）最強！",
+      ie: "拔掉最外層電子所需能量：左 → 右增大，上 → 下減小。",
+      shells: "横列第幾週期，剛好就是原子有幾層電子殼層！"
+    };
+    el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button data-trend="rad" class="trend-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-[11px] font-semibold ${state.trendKey === 'rad' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)]'}">原子半徑 (pm)</button>
+        <button data-trend="eneg" class="trend-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-[11px] font-semibold ${state.trendKey === 'eneg' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)]'}">電負度 (搶電子力)</button>
+        <button data-trend="ie" class="trend-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-[11px] font-semibold ${state.trendKey === 'ie' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)]'}">第一游離能 (kJ/mol)</button>
+        <button data-trend="shells" class="trend-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-[11px] font-semibold ${state.trendKey === 'shells' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)]'}">電子殼層數</button>
+      </div>
+      <span class="text-[11px] text-[var(--muted-foreground)]">${info[state.trendKey]}</span>
+    </div>`;
+    el.querySelectorAll(".trend-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        playSnap(680);
+        state.trendKey = b.dataset.trend;
+        renderSubToolbar();
+        renderGrid();
+      });
+    });
+    return;
+  }
+
+  if (state.mode === "state") {
+    const c = state.tempK - 273;
+    const solidCnt = ELEMENTS.filter(e => getStateAtTemp(e, state.tempK) === "solid").length;
+    const liqCnt   = ELEMENTS.filter(e => getStateAtTemp(e, state.tempK) === "liquid").length;
+    const gasCnt   = ELEMENTS.filter(e => getStateAtTemp(e, state.tempK) === "gas").length;
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+        <span class="font-semibold whitespace-nowrap">溫度滑桿：</span>
+        <input id="tempSlider" type="range" min="0" max="6000" step="10" value="${state.tempK}" class="flex-1 accent-[var(--primary)]" />
+        <span id="tempReadout" class="font-mono font-bold whitespace-nowrap w-28 text-right">${state.tempK} K (${c >= 0 ? '+' : ''}${c}°C)</span>
+      </div>
+      <div class="flex items-center gap-1 flex-wrap">
+        <button data-tk="0" class="tk-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">0K 絕對零度</button>
+        <button data-tk="77" class="tk-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">77K 液氮</button>
+        <button data-tk="298" class="tk-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">298K 常溫</button>
+        <button data-tk="1811" class="tk-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">1811K 熔鐵</button>
+        <button data-tk="5778" class="tk-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">5778K 太陽表面</button>
+      </div>
+      <div class="flex items-center gap-2 text-[11px] font-mono">
+        <span class="px-1.5 py-0.5 rounded" style="background:#6d94c2;color:#091a2e;">固 ${solidCnt}</span>
+        <span class="px-1.5 py-0.5 rounded" style="background:#4ab8a6;color:#05241f;">液 ${liqCnt}</span>
+        <span class="px-1.5 py-0.5 rounded" style="background:#f0a868;color:#331802;">氣 ${gasCnt}</span>
+      </div>
+    </div>`;
+    el.querySelector("#tempSlider").addEventListener("input", e => {
+      state.tempK = Number(e.target.value);
+      const c2 = state.tempK - 273;
+      el.querySelector("#tempReadout").textContent = `${state.tempK} K (${c2 >= 0 ? '+' : ''}${c2}°C)`;
+      renderGrid();
+      // update counts without rebuilding slider DOM
+      const s2 = ELEMENTS.filter(x => getStateAtTemp(x, state.tempK) === "solid").length;
+      const l2 = ELEMENTS.filter(x => getStateAtTemp(x, state.tempK) === "liquid").length;
+      const g2 = ELEMENTS.filter(x => getStateAtTemp(x, state.tempK) === "gas").length;
+      const badges = el.querySelectorAll(".font-mono span");
+      if (badges.length === 3) {
+        badges[0].textContent = `固 ${s2}`;
+        badges[1].textContent = `液 ${l2}`;
+        badges[2].textContent = `氣 ${g2}`;
+      }
+    });
+    el.querySelectorAll(".tk-preset").forEach(b => {
+      b.addEventListener("click", () => {
+        playSnap(620);
+        state.tempK = Number(b.dataset.tk);
+        renderSubToolbar();
+        renderGrid();
+      });
+    });
+    return;
+  }
+
+  if (state.mode === "history") {
+    const known = ELEMENTS.filter(e => (e.year === -1 ? 1600 : e.year) <= state.historyYear).length;
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+        <span class="font-semibold whitespace-nowrap">發現年份：</span>
+        <input id="yearSlider" type="range" min="1660" max="2026" step="1" value="${state.historyYear}" class="flex-1 accent-[var(--primary)]" />
+        <span id="yearReadout" class="font-mono font-bold w-24 text-right">${state.historyYear} 年 (${known})</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button data-yr="1869" class="yr-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">1869 門得列夫</button>
+        <button data-yr="1900" class="yr-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">1900</button>
+        <button data-yr="1945" class="yr-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">1945 核時代</button>
+        <button data-yr="2026" class="yr-preset px-2 py-0.5 rounded bg-[var(--secondary)] hover:opacity-80">2026 全部</button>
+        <button id="natToggle" class="px-2.5 py-0.5 rounded border border-[var(--border)] font-semibold ${state.historyColorByNat ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--background)]'}">
+          ${state.historyColorByNat ? "✓ 依發現國籍著色" : "切換依國籍著色"}
+        </button>
+      </div>
+    </div>`;
+    el.querySelector("#yearSlider").addEventListener("input", e => {
+      state.historyYear = Number(e.target.value);
+      const k2 = ELEMENTS.filter(x => (x.year === -1 ? 1600 : x.year) <= state.historyYear).length;
+      el.querySelector("#yearReadout").textContent = `${state.historyYear} 年 (${k2})`;
+      if (state.historyYear === 1869) {
+        showInsight("<strong>1869 年（門得列夫首版週期表）：</strong>當時只認識約 63 種元素，但他大膽留空 <strong>鈧(21)、鎵(31)、鍺(32)</strong> 等黃色虛線方塊，準確預言它們的原子量與性質！");
+      }
+      renderGrid();
+    });
+    el.querySelectorAll(".yr-preset").forEach(b => {
+      b.addEventListener("click", () => {
+        playSnap(640);
+        state.historyYear = Number(b.dataset.yr);
+        state.historyColorByNat = false;
+        if (state.historyYear === 1869) {
+          showInsight("<strong>1869 年（門得列夫首版週期表）：</strong>當時只認識約 63 種元素，黃色虛線方塊 <strong>鈧(21)、鎵(31)、鍺(32)</strong> 就是他最著名的成功預言！");
+        } else {
+          hideInsight();
+        }
+        renderSubToolbar();
+        renderGrid();
+      });
+    });
+    el.querySelector("#natToggle").addEventListener("click", () => {
+      playSnap(700);
+      state.historyColorByNat = !state.historyColorByNat;
+      if (state.historyColorByNat) {
+        showInsight("<strong>依發現國籍著色：</strong>英國、瑞典、德國、法國與美國貢獻了最多元素；<strong>113 號鉨 (Nh)</strong> 是亞洲（日本）首次發現並命名的元素！");
+      } else {
+        hideInsight();
+      }
+      renderSubToolbar();
+      renderGrid();
+    });
+    return;
+  }
+
+  if (state.mode === "puzzle") {
+    el.innerHTML = `<div class="text-[11px] text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
+      <span>🎯 <strong>動手驗證學習法：</strong>不用死背！看線索判斷「有幾層電子（決定橫列週期）」和「有幾個價電子（決定直欄族別）」。</span>
+      <span>支援直接 <strong>點擊吸附</strong> 或 <strong>滑鼠拖曳</strong> 歸位。</span>
+    </div>`;
+  }
+}
+
+function showInsight(html) {
+  const b = document.getElementById("insightBanner");
+  document.getElementById("insightText").innerHTML = html;
+  b.classList.remove("hidden");
+}
+function hideInsight() {
+  document.getElementById("insightBanner").classList.add("hidden");
+}
+
+// =========================================================================
+// 6. RENDER 18-COLUMN PERIODIC TABLE GRID
+// =========================================================================
+function renderGrid(withFlipWave = false) {
+  const grid = document.getElementById("ptGrid");
+  grid.innerHTML = "";
+
+  // Top-left spacer
+  const corner = document.createElement("div");
+  corner.style.gridRow = "1";
+  corner.style.gridColumn = "1";
+  corner.className = "flex items-center justify-center text-[9px] text-[var(--muted-foreground)] font-mono";
+  corner.textContent = "族→";
+  grid.appendChild(corner);
+
+  // Group headers (1..18)
+  for (let c = 1; c <= 18; c++) {
+    const h = document.createElement("button");
+    h.type = "button";
+    h.style.gridRow = "1";
+    h.style.gridColumn = String(c + 1);
+    h.className = `pt-header-btn ${state.hlGroup === c ? 'active' : ''}`;
+    const roman = {1:"IA",2:"IIA",13:"IIIA",14:"IVA",15:"VA",16:"VIA",17:"VIIA",18:"0"}[c] || "";
+    h.innerHTML = `<span class="font-mono leading-none">${c}</span>${roman ? `<span class="text-[8px] opacity-75 leading-none mt-0.5">${roman}</span>` : ''}`;
+    h.title = GROUP_INFO[c] || `第 ${c} 族`;
+    h.addEventListener("click", () => {
+      playSnap(580 + c * 15);
+      state.hlPeriod = null; state.hlCategory = null;
+      state.hlGroup = state.hlGroup === c ? null : c;
+      if (state.hlGroup) {
+        showInsight(`<strong>${GROUP_INFO[c]}</strong>`);
+        const first = ELEMENTS.find(e => e.row <= 7 && e.col === c);
+        if (first) selectElement(first.z, false);
+      } else {
+        hideInsight();
+      }
+      renderGrid();
+    });
+    grid.appendChild(h);
+  }
+
+  // Period headers (1..7)
+  for (let r = 1; r <= 7; r++) {
+    const p = document.createElement("button");
+    p.type = "button";
+    p.style.gridRow = String(r + 1);
+    p.style.gridColumn = "1";
+    p.className = `pt-header-btn ${state.hlPeriod === r ? 'active' : ''}`;
+    p.innerHTML = `<span class="font-mono leading-none">${r}</span><span class="text-[8px] opacity-70 leading-none">層</span>`;
+    p.title = `第 ${r} 週期：原子皆有 ${r} 層電子殼層`;
+    p.addEventListener("click", () => {
+      playSnap(500 + r * 40);
+      state.hlGroup = null; state.hlCategory = null;
+      state.hlPeriod = state.hlPeriod === r ? null : r;
+      if (state.hlPeriod) {
+        showInsight(`<strong>第 ${r} 週期（橫列）：</strong>這整列元素都有 <strong>${r} 層電子殼層</strong>！從左到右質子增加、吸引力更強，原子半徑漸小、非金屬性增強。`);
+      } else {
+        hideInsight();
+      }
+      renderGrid();
+    });
+    grid.appendChild(p);
+  }
+
+  // Bridge slot indicators for 57-71 & 89-103
+  const bridges = [
+    { row: 7, col: 4, label: "57–71", sub: "鑭系", cat: "ln" },
+    { row: 8, col: 4, label: "89–103", sub: "錒系", cat: "ac" }
+  ];
+  bridges.forEach(br => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.gridRow = String(br.row);
+    b.style.gridColumn = String(br.col);
+    b.className = `rounded-md text-[9.5px] font-bold flex flex-col items-center justify-center border border-black/15 cursor-pointer hover:scale-105 transition ${CAT_META[br.cat].cls} opacity-80`;
+    b.innerHTML = `<span class="font-mono leading-none">${br.label}</span><span class="mt-0.5 leading-none">${br.sub}</span>`;
+    b.addEventListener("click", () => {
+      playSnap(560);
+      state.mode = "category";
+      state.hlCategory = state.hlCategory === br.cat ? null : br.cat;
+      state.hlGroup = null; state.hlPeriod = null;
+      updateModeTabButtons();
+      renderSubToolbar();
+      if (state.hlCategory) showInsight(`<strong>${CAT_META[br.cat].name}：</strong>${CAT_META[br.cat].desc}`);
+      else hideInsight();
+      renderGrid();
+    });
+    grid.appendChild(b);
+  });
+
+  // Gap row spacer before Lanthanides/Actinides
+  const lnLabel = document.createElement("div");
+  lnLabel.style.gridRow = "10";
+  lnLabel.style.gridColumn = "1 / 5";
+  lnLabel.className = "flex items-center justify-end pr-2 text-[10px] font-semibold text-[var(--muted-foreground)]";
+  lnLabel.textContent = "鑭系 (f區 57–71) →";
+  grid.appendChild(lnLabel);
+
+  const acLabel = document.createElement("div");
+  acLabel.style.gridRow = "11";
+  acLabel.style.gridColumn = "1 / 5";
+  acLabel.className = "flex items-center justify-end pr-2 text-[10px] font-semibold text-[var(--muted-foreground)]";
+  acLabel.textContent = "錒系 (f區 89–103) →";
+  grid.appendChild(acLabel);
+
+  // Subtle gap height row 9
+  const gapSpacer = document.createElement("div");
+  gapSpacer.style.gridRow = "9";
+  gapSpacer.style.gridColumn = "1 / 20";
+  gapSpacer.style.height = "10px";
+  grid.appendChild(gapSpacer);
+
+  // Classic textbook staircase dividers (under B/Si/As/Te, right of Al/Ge/Sb/Po)
+  const stairRight = new Set([13, 32, 51, 84]);
+  const stairBottom = new Set([5, 14, 33, 52]);
+
+  const q = state.search.trim().toLowerCase();
+  let visibleMatches = 0;
+
+  ELEMENTS.forEach(el => {
+    const gridR = el.row + 1;
+    const gridC = el.col + 1;
+
+    // Puzzle mode missing slots
+    const isMissingPuzzle = state.mode === "puzzle" && state.puzzlePool.includes(el.z) && !state.puzzlePlaced[el.z];
+    if (isMissingPuzzle) {
+      const slot = document.createElement("div");
+      slot.style.gridRow = String(gridR);
+      slot.style.gridColumn = String(gridC);
+      slot.className = `mag-slot ${state.puzzleHintZ === el.z ? 'hint-active' : ''}`;
+      slot.innerHTML = `<span class="text-sm font-bold text-[var(--primary)]">?</span><span class="text-[8px] opacity-70 font-mono">第${el.period}列</span>`;
+      slot.dataset.z = String(el.z);
+
+      slot.addEventListener("click", () => handlePuzzleAttempt(el.z));
+      slot.addEventListener("dragover", e => { e.preventDefault(); slot.classList.add("drag-over"); });
+      slot.addEventListener("dragleave", () => slot.classList.remove("drag-over"));
+      slot.addEventListener("drop", e => {
+        e.preventDefault();
+        slot.classList.remove("drag-over");
+        const dz = Number(e.dataTransfer.getData("text/plain"));
+        if (dz) state.puzzleSelectedZ = dz;
+        handlePuzzleAttempt(el.z);
+      });
+      grid.appendChild(slot);
+      return;
+    }
+
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.style.gridRow = String(gridR);
+    tile.style.gridColumn = String(gridC);
+
+    const ts = getTileStyle(el);
+    let extraCls = "";
+
+    // Dimming logic
+    let matches = true;
+    if (state.hlGroup !== null) {
+      matches = (el.row <= 7 && el.col === state.hlGroup);
+    } else if (state.hlPeriod !== null) {
+      matches = (el.period === state.hlPeriod);
+    } else if (state.hlCategory !== null) {
+      matches = (el.cat === state.hlCategory);
+    }
+    if (q) {
+      const hit = String(el.z) === q || el.sym.toLowerCase().includes(q) || el.zh.includes(q) || el.en.toLowerCase().includes(q);
+      matches = matches && hit;
+    }
+    if (matches) visibleMatches++;
+    else extraCls += " dimmed";
+
+    if (state.selectedZ === el.z) extraCls += " selected";
+
+    // Metal staircase borders
+    if (state.mode === "metal") {
+      if (stairRight.has(el.z)) extraCls += " stair-right";
+      if (stairBottom.has(el.z)) extraCls += " stair-bottom";
+    }
+
+    // Mendeleev 1869 prediction showcase
+    const isMendeleevGap = state.mode === "history" && state.historyYear === 1869 && [21, 31, 32].includes(el.z);
+
+    tile.className = `mag-tile flex flex-col items-center justify-between p-1 ${ts.cls} ${extraCls} ${isMendeleevGap ? 'mendeleev-gap' : ''}`;
+    if (ts.style && !isMendeleevGap) tile.style.cssText += ts.style;
+
+    if (isMendeleevGap) {
+      const predNames = {21:"類硼 ?", 31:"類鋁 ?", 32:"類矽 ?"};
+      tile.innerHTML = `<span class="text-[9px] font-mono opacity-80">${el.z}</span><span class="text-[10px] font-extrabold leading-none">${predNames[el.z]}</span><span class="text-[8px] opacity-70">預言空位</span>`;
+    } else {
+      tile.innerHTML = getTileInnerHTML(el);
+      const metric = getSubMetricText(el);
+      if (metric) {
+        const badge = document.createElement("span");
+        badge.className = "absolute -top-1.5 -right-1 px-1 rounded bg-black/75 text-white text-[8px] font-mono leading-tight pointer-events-none";
+        badge.textContent = metric;
+        tile.appendChild(badge);
+      }
+    }
+
+    if (withFlipWave) {
+      tile.style.animationDelay = `${(el.col + el.row) * 14}ms`;
+      tile.classList.add("flipping");
+    }
+
+    tile.addEventListener("click", () => {
+      playSnap(520 + (el.z % 24) * 18);
+      selectElement(el.z, true);
+    });
+    tile.title = `${el.z} ${el.zh} (${el.sym} · ${el.en}) — 點擊檢視 3D 六面方塊`;
+
+    grid.appendChild(tile);
+  });
+
+  document.getElementById("activeCountLabel").textContent = `符合顯示 ${visibleMatches} / 118 元素`;
+}
+
+// =========================================================================
+// 7. 3D MAGNETIC CUBE INSPECTOR (6 FACES + DRAG ROTATION)
+// =========================================================================
+const FACE_TARGETS = {
+  front:  { rx: -6,  ry: 0,    label: "① 中文面（符號／原子量）" },
+  back:   { rx: -6,  ry: 180,  label: "② 英文面（Symbol / Mass）" },
+  left:   { rx: -6,  ry: 90,   label: "③ 命名由來（Etymology）" },
+  right:  { rx: -6,  ry: -90,  label: "④ 發現國籍與年代" },
+  top:    { rx: -90, ry: 0,    label: "⑤ 電子組態與常溫狀態" },
+  bottom: { rx: 90,  ry: 0,    label: "⑥ 原子結構（波耳殼層）" }
+};
+
+function applyCubeTransform() {
+  const cube = document.getElementById("cube3d");
+  cube.style.transform = `rotateX(${state.rotX}deg) rotateY(${state.rotY}deg)`;
+}
+
+function spinCubeTo(faceKey) {
+  playSnap(740, 0.05, 0.06);
+  const t = FACE_TARGETS[faceKey];
+  state.rotX = t.rx;
+  state.rotY = t.ry;
+  state.activeCubeFace = faceKey;
+  document.getElementById("currentFaceLabel").textContent = t.label;
+  applyCubeTransform();
+}
+
+function renderInspector() {
+  const el = BY_Z[state.selectedZ];
+  if (!el) return;
+
+  const cat = CAT_META[el.cat];
+  const st = getStateAtTemp(el, 298);
+  const stText = st === "solid" ? "固態 Solid" : st === "liquid" ? "液態 Liquid" : st === "gas" ? "氣態 Gas" : "未知";
+  const yrText = el.year === -1 ? "遠古已知" : `${el.year} 年`;
+
+  document.getElementById("inspTitle").textContent = `${el.zh} ${el.en}`;
+  document.getElementById("inspMetaBadge").textContent = `Z=${el.z} · 第${el.period}週期 · ${typeof el.group === 'number' ? '第'+el.group+'族' : el.group}`;
+
+  const faceBg = cat.cls;
+
+  // Fix exact face orientation class name mapping
+  const fMap = [
+    ["faceFront", "face-front", `
+      <div class="flex justify-between items-center text-[11px] font-mono font-bold">
+        <span>${el.z}</span><span>① 中文面</span>
+      </div>
+      <div class="text-center my-auto">
+        <div class="text-5xl font-black leading-none tracking-tight">${el.zh}</div>
+        ${el.phonetic ? `<div class="text-[11px] font-semibold opacity-75 mt-1">注音：${el.phonetic}</div>` : `<div class="text-xs font-mono opacity-80 mt-1">${el.sym} · ${el.en}</div>`}
+      </div>
+      <div class="flex justify-between items-center text-[10px] font-mono border-t border-black/15 pt-1">
+        <span>${cat.name}</span><span>${el.mass} u</span>
+      </div>
+    `],
+    ["faceBack", "face-back", `
+      <div class="flex justify-between items-center text-[11px] font-mono font-bold">
+        <span>${el.z}</span><span>② EN</span>
+      </div>
+      <div class="text-center my-auto">
+        <div class="text-5xl font-black leading-none tracking-tight font-mono">${el.sym}</div>
+        <div class="text-sm font-bold mt-1.5">${el.en}</div>
+      </div>
+      <div class="flex justify-between items-center text-[10px] font-mono border-t border-black/15 pt-1">
+        <span>Mass</span><span>${el.mass}</span>
+      </div>
+    `],
+    ["faceLeft", "face-left", `
+      <div class="flex justify-between items-center text-[10px] font-bold">
+        <span>${el.sym}</span><span>③ 命名由來</span>
+      </div>
+      <div class="text-center my-auto px-1">
+        <div class="text-xs font-extrabold leading-relaxed">${el.etym}</div>
+        <div class="text-[10px] opacity-75 mt-2">中文：${el.zh}</div>
+      </div>
+      <div class="text-[9px] text-center opacity-70 border-t border-black/15 pt-1">Etymology</div>
+    `],
+    ["faceRight", "face-right", `
+      <div class="flex justify-between items-center text-[10px] font-bold">
+        <span>${el.sym}</span><span>④ 發現國籍</span>
+      </div>
+      <div class="text-center my-auto">
+        <div class="text-xl font-black">${el.nat}</div>
+        <div class="text-sm font-mono font-bold mt-1">${yrText}</div>
+      </div>
+      <div class="text-[9px] text-center opacity-70 border-t border-black/15 pt-1">Discovery Origin</div>
+    `],
+    ["faceTop", "face-top", `
+      <div class="flex justify-between items-center text-[10px] font-bold">
+        <span>${el.sym}</span><span>⑤ 電子組態</span>
+      </div>
+      <div class="text-center my-auto px-1">
+        <div class="text-xs font-mono font-extrabold break-words leading-snug">${el.config}</div>
+        <div class="text-[10px] font-semibold mt-2 px-2 py-0.5 rounded-full bg-black/10 inline-block">常溫：${stText}</div>
+      </div>
+      <div class="text-[9px] text-center opacity-75 font-mono border-t border-black/15 pt-1">${el.block} 區 · 價電子 ${el.valence}</div>
+    `],
+    ["faceBottom", "face-bottom", `
+      <div class="flex justify-between items-center text-[10px] font-bold leading-none">
+        <span>${el.z}</span><span>⑥ 原子結構</span>
+      </div>
+      <div class="flex items-center justify-center my-auto">
+        ${makeBohrSVG(el.shells, 102, "currentColor", true)}
+      </div>
+      <div class="text-[9px] font-mono font-bold text-center border-t border-black/15 pt-0.5">殼層 ${el.shells.join(" · ")}</div>
+    `]
+  ];
+  fMap.forEach(([id, orientCls, html]) => {
+    const node = document.getElementById(id);
+    node.className = `cube-face ${orientCls} ${faceBg}`;
+    node.innerHTML = html;
+  });
+
+  // 3-Tier learning content (國小 / 國中 / 高中)
+  renderTierContent(el, cat, stText, yrText);
+
+  // Properties grid
+  const mpC = el.mp !== null ? `${el.mp - 273}°C` : "未知";
+  const bpC = el.bp !== null ? `${el.bp - 273}°C` : "未知";
+  document.getElementById("propGrid").innerHTML = `
+    <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">原子量 / 質子數</div>
+      <div class="font-mono font-bold">${el.mass} u / ${el.z}p⁺</div>
+    </div>
+    <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">熔點 / 沸點</div>
+      <div class="font-mono font-bold">${mpC} / ${bpC}</div>
+    </div>
+    <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">電負度 / 原子半徑</div>
+      <div class="font-mono font-bold">${el.eneg ?? "—"} / ${el.rad ? el.rad + " pm" : "—"}</div>
+    </div>
+    <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+      <div class="text-[10px] text-[var(--muted-foreground)]">第一游離能 / 殼層</div>
+      <div class="font-mono font-bold">${el.ie ? el.ie + " kJ/mol" : "—"} / ${el.shells.length}層</div>
+    </div>
+  `;
+
+  // Group siblings quick compare
+  renderSiblingCompare(el);
+}
+
+function renderTierContent(el, cat, stText, yrText) {
+  const box = document.getElementById("tierContent");
+  if (state.level === "elem") {
+    box.innerHTML = `
+      <p><strong>認識它：</strong>「${el.zh}」英文叫 <strong>${el.en}</strong>（${el.sym}），屬於<strong>${cat.name}</strong>家族，室溫下是<strong>${stText.split(" ")[0]}</strong>。</p>
+      <p><strong>生活小故事：</strong>${el.fact}</p>
+      <p class="text-[var(--muted-foreground)]">名稱小秘密：${el.etym}（${el.nat} · ${yrText}）</p>
+    `;
+  } else if (state.level === "jr") {
+    const grpText = typeof el.group === "number" ? `第 ${el.group} 族` : el.group;
+    box.innerHTML = `
+      <p><strong>位置密碼：</strong>位於<strong>第 ${el.period} 週期</strong>（有 ${el.shells.length} 層電子）與<strong>${grpText}</strong>（最外層有 ${el.valence} 個價電子）。</p>
+      <p><strong>化學個性：</strong>${cat.desc}</p>
+      <p><strong>應用重點：</strong>${el.fact}</p>
+    `;
+  } else {
+    box.innerHTML = `
+      <p><strong>電子組態：</strong><span class="font-mono font-bold">${el.config}</span>（${el.block} 區元素）${el.isException ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--warning)] text-black font-semibold">組態特例</span>' : ''}</p>
+      <p><strong>殼層分布：</strong><span class="font-mono">[${el.shells.join(", ")}]</span>｜共 ${el.z} 個電子與 ${el.z} 個質子。</p>
+      <p class="text-[var(--muted-foreground)]">
+        ${el.isException ? "因 d/f 軌域半滿或全滿能量較穩定，電子出現跨軌域躍遷排布！" : `電負度 ${el.eneg ?? "未測定"}，原子半徑 ${el.rad ? el.rad + " pm" : "未測定"}，第一游離能 ${el.ie ? el.ie + " kJ/mol" : "未測定"}。`}
+      </p>
+    `;
+  }
+}
+
+function renderSiblingCompare(el) {
+  const wrap = document.getElementById("siblingCompare");
+  const label = document.getElementById("sibValenceLabel");
+  let siblings = [];
+  if (el.row <= 7) {
+    siblings = ELEMENTS.filter(x => x.row <= 7 && x.col === el.col).slice(0, 6);
+    label.textContent = `第 ${el.col} 族`;
+  } else {
+    siblings = ELEMENTS.filter(x => x.row === el.row).slice(0, 5);
+    label.textContent = el.row === 9 ? "鑭系家族" : "錒系家族";
+  }
+  const maxRad = Math.max(...siblings.map(s => s.rad || 100), 100);
+  wrap.innerHTML = siblings.map(s => {
+    const pct = s.rad ? Math.round((s.rad / maxRad) * 100) : 0;
+    const isCur = s.z === el.z;
+    return `
+      <button data-sib="${s.z}" class="sib-row w-full flex items-center gap-2 text-[11px] px-1.5 py-1 rounded-lg transition hover:bg-[var(--secondary)] ${isCur ? 'bg-[var(--secondary)] font-bold ring-1 ring-[var(--primary)]' : ''}">
+        <span class="w-11 text-left font-mono">${s.z} ${s.sym}</span>
+        <span class="w-6 text-left">${s.zh}</span>
+        <div class="flex-1 h-2 rounded-full bg-[var(--border)] overflow-hidden" title="原子半徑 ${s.rad ?? '?'} pm">
+          <div class="h-full rounded-full ${isCur ? 'bg-[var(--primary)]' : 'bg-[var(--muted-foreground)]/60'}" style="width:${pct}%"></div>
+        </div>
+        <span class="w-16 text-right font-mono text-[10px] text-[var(--muted-foreground)]">${s.shells.length}層·價${s.valence}</span>
+      </button>
+    `;
+  }).join("");
+  wrap.querySelectorAll(".sib-row").forEach(b => {
+    b.addEventListener("click", () => {
+      playSnap(660);
+      selectElement(Number(b.dataset.sib), true);
+    });
+  });
+}
+
+function selectElement(z, updateGrid = true) {
+  state.selectedZ = z;
+  renderInspector();
+  if (updateGrid) renderGrid();
+}
+
+// =========================================================================
+// 8. PUZZLE CHALLENGE (HANDS-ON MAGNETIC BLOCK SORTING)
+// =========================================================================
+function startPuzzle() {
+  const keys = Object.keys(PUZZLE_CLUES).map(Number);
+  // Shuffle and pick 10
+  for (let i = keys.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+  }
+  state.puzzlePool = keys.slice(0, 10);
+  state.puzzlePlaced = {};
+  state.puzzleSelectedZ = state.puzzlePool[0];
+  state.puzzleHintZ = null;
+  renderPuzzleTray();
+  renderGrid();
+}
+
+function renderPuzzleTray() {
+  const wrap = document.getElementById("puzzleTrayWrap");
+  if (state.mode !== "puzzle") {
+    wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+  const doneCnt = Object.keys(state.puzzlePlaced).length;
+  document.getElementById("puzzleScore").textContent = `${doneCnt} / ${state.puzzlePool.length}`;
+
+  const clueBox = document.getElementById("puzzleClueBox");
+  if (doneCnt === state.puzzlePool.length && state.puzzlePool.length > 0) {
+    clueBox.innerHTML = `🎉 <strong>恭喜全數磁吸歸位！</strong>你已經用「電子層數」與「價電子族別」成功組好週期表了！按「重新出題」挑戰下一組。`;
+  } else if (state.puzzleSelectedZ && !state.puzzlePlaced[state.puzzleSelectedZ]) {
+    const el = BY_Z[state.puzzleSelectedZ];
+    clueBox.innerHTML = `<strong>目前手持方塊【${el.zh} ${el.sym}】：</strong>${PUZZLE_CLUES[el.z].hint}`;
+  } else {
+    clueBox.textContent = "請點選下方一顆尚未歸位的磁吸方塊，閱讀它的位置線索！";
+  }
+
+  const tray = document.getElementById("puzzleTray");
+  tray.innerHTML = "";
+  state.puzzlePool.forEach(z => {
+    if (state.puzzlePlaced[z]) return;
+    const el = BY_Z[z];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.draggable = true;
+    b.className = `tray-block px-2.5 py-1.5 rounded-lg border border-black/15 flex items-center gap-1.5 text-xs font-bold shadow-sm ${CAT_META[el.cat].cls} ${state.puzzleSelectedZ === z ? 'selected-tray' : ''}`;
+    b.innerHTML = `<span class="font-mono text-[11px] opacity-80">${el.sym}</span><span class="text-sm">${el.zh}</span><span class="text-[10px] font-mono bg-black/10 px-1 rounded">[${el.shells.join(",")}]</span>`;
+    b.addEventListener("click", () => {
+      playSnap(610);
+      state.puzzleSelectedZ = z;
+      state.puzzleHintZ = null;
+      selectElement(z, false);
+      renderPuzzleTray();
+      renderGrid();
+    });
+    b.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("text/plain", String(z));
+      state.puzzleSelectedZ = z;
+      renderPuzzleTray();
+    });
+    tray.appendChild(b);
+  });
+}
+
+function handlePuzzleAttempt(targetZ) {
+  if (!state.puzzleSelectedZ) return;
+  if (state.puzzleSelectedZ === targetZ) {
+    playSnap(980, 0.09, 0.11);
+    setTimeout(() => playSnap(1240, 0.07, 0.07), 65);
+    state.puzzlePlaced[targetZ] = true;
+    state.puzzleHintZ = null;
+    selectElement(targetZ, false);
+    const next = state.puzzlePool.find(z => !state.puzzlePlaced[z]);
+    state.puzzleSelectedZ = next || null;
+    renderPuzzleTray();
+    renderGrid();
+  } else {
+    playSnap(240, 0.12, 0.09);
+    const held = BY_Z[state.puzzleSelectedZ];
+    const target = BY_Z[targetZ];
+    document.getElementById("puzzleClueBox").innerHTML =
+      `⚠️ 差一點！這裡是「第 ${target.period} 週期、第 ${target.col} 族」。你手中的【${held.zh}】殼層是 <span class="font-mono">[${held.shells.join(",")}]</span>，想想應該放在哪一列、哪一欄？（提示：點右上角💡）`;
+  }
+}
+
+// =========================================================================
+// 9. DRAG-TO-ROTATE 3D CUBE
+// =========================================================================
+(function initCubeDrag() {
+  const stage = document.getElementById("cubeStage");
+  const cube = document.getElementById("cube3d");
+  let dragging = false, sx = 0, sy = 0, startRX = 0, startRY = 0;
+
+  stage.addEventListener("pointerdown", e => {
+    dragging = true;
+    sx = e.clientX;
+    sy = e.clientY;
+    startRX = state.rotX;
+    startRY = state.rotY;
+    cube.classList.add("dragging");
+    stage.setPointerCapture(e.pointerId);
+  });
+
+  stage.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    state.rotY = startRY + dx * 0.72;
+    state.rotX = Math.max(-180, Math.min(180, startRX - dy * 0.72));
+    applyCubeTransform();
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    cube.classList.remove("dragging");
+  };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+})();
+
+// =========================================================================
+// 10. EVENT WIRING
+// =========================================================================
+function updateModeTabButtons() {
+  document.querySelectorAll("#modeTabs .mode-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === state.mode);
+  });
+}
+
+document.querySelectorAll("#modeTabs .mode-tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    playSnap(600);
+    state.mode = btn.dataset.mode;
+    state.hlCategory = null; state.hlGroup = null; state.hlPeriod = null;
+    hideInsight();
+    updateModeTabButtons();
+    renderSubToolbar();
+    if (state.mode === "puzzle" && state.puzzlePool.length === 0) startPuzzle();
+    else renderPuzzleTray();
+    renderGrid();
+  });
+});
+
+document.querySelectorAll(".face-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    playSnap(820, 0.05, 0.07);
+    state.face = btn.dataset.face;
+    document.querySelectorAll(".face-btn").forEach(b => b.classList.toggle("active", b === btn));
+    // Also mirror the 3D cube inspector face!
+    const faceMap = { zh:"front", en:"back", etym:"left", nat:"right", config:"top", bohr:"bottom" };
+    spinCubeTo(faceMap[state.face]);
+    renderGrid(true);
+  });
+});
+
+document.querySelectorAll(".spin-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const s = btn.dataset.spin;
+    if (s === "pair1") spinCubeTo(state.activeCubeFace === "front" ? "back" : "front");
+    else if (s === "pair2") spinCubeTo(state.activeCubeFace === "left" ? "right" : "left");
+    else if (s === "pair3") spinCubeTo(state.activeCubeFace === "top" ? "bottom" : "top");
+    else spinCubeTo(s);
+  });
+});
+
+document.querySelectorAll("#levelSwitch .level-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    playSnap(650);
+    state.level = btn.dataset.level;
+    document.querySelectorAll("#levelSwitch .level-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderInspector();
+  });
+});
+
+document.getElementById("btnHlGroup").addEventListener("click", () => {
+  const el = BY_Z[state.selectedZ];
+  if (el.row > 7) {
+    state.hlCategory = el.cat; state.hlGroup = null; state.hlPeriod = null;
+    showInsight(`<strong>${CAT_META[el.cat].name}：</strong>${CAT_META[el.cat].desc}`);
+  } else {
+    state.hlGroup = el.col; state.hlPeriod = null; state.hlCategory = null;
+    showInsight(`<strong>${GROUP_INFO[el.col]}</strong>`);
+  }
+  playSnap(640);
+  renderGrid();
+});
+
+document.getElementById("btnHlPeriod").addEventListener("click", () => {
+  const el = BY_Z[state.selectedZ];
+  state.hlPeriod = el.period; state.hlGroup = null; state.hlCategory = null;
+  showInsight(`<strong>第 ${el.period} 週期：</strong>皆有 <strong>${el.period} 層電子殼層</strong>，橫向由左至右原子核質子數增加，原子半徑普遍變小。`);
+  playSnap(640);
+  renderGrid();
+});
+
+document.getElementById("clearFocusBtn").addEventListener("click", () => {
+  playSnap(480);
+  state.hlGroup = null; state.hlPeriod = null; state.hlCategory = null;
+  hideInsight();
+  renderSubToolbar();
+  renderGrid();
+});
+
+document.getElementById("searchInput").addEventListener("input", e => {
+  state.search = e.target.value;
+  renderGrid();
+});
+
+document.getElementById("soundToggle").addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  document.getElementById("soundIcon").textContent = soundEnabled ? "🔊" : "🔇";
+  if (soundEnabled) playSnap(700);
+});
+
+// Inspector directional navigation
+document.getElementById("navPrev").addEventListener("click", () => {
+  playSnap(520);
+  selectElement(state.selectedZ > 1 ? state.selectedZ - 1 : 118, true);
+});
+document.getElementById("navNext").addEventListener("click", () => {
+  playSnap(560);
+  selectElement(state.selectedZ < 118 ? state.selectedZ + 1 : 1, true);
+});
+document.getElementById("navUp").addEventListener("click", () => {
+  const cur = BY_Z[state.selectedZ];
+  const col = ELEMENTS.filter(e => e.row <= 7 && e.col === cur.col);
+  const idx = col.findIndex(e => e.z === cur.z);
+  if (idx > 0) { playSnap(620); selectElement(col[idx - 1].z, true); }
+});
+document.getElementById("navDown").addEventListener("click", () => {
+  const cur = BY_Z[state.selectedZ];
+  const col = ELEMENTS.filter(e => e.row <= 7 && e.col === cur.col);
+  const idx = col.findIndex(e => e.z === cur.z);
+  if (idx >= 0 && idx < col.length - 1) { playSnap(480); selectElement(col[idx + 1].z, true); }
+});
+
+// Puzzle buttons
+document.getElementById("puzzleHintBtn").addEventListener("click", () => {
+  if (!state.puzzleSelectedZ) return;
+  playSnap(760);
+  state.puzzleHintZ = state.puzzleSelectedZ;
+  renderGrid();
+});
+document.getElementById("puzzleResetBtn").addEventListener("click", () => {
+  playSnap(700);
+  startPuzzle();
+});
+
+// Guided Mini-Labs
+document.querySelectorAll(".lab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    playSnap(780);
+    const lab = btn.dataset.lab;
+    state.hlGroup = null; state.hlPeriod = null; state.hlCategory = null;
+    if (lab === "brothers") {
+      state.mode = "category";
+      state.hlGroup = 1;
+      selectElement(11, false);
+      spinCubeTo("bottom");
+      showInsight("<strong>實驗 ①：為什麼鈉 (Na) 跟鉀 (K) 是親兄弟？</strong>你看右側 3D 方塊的波耳結構：鈉 <code>[2,8,1]</code>、鉀 <code>[2,8,8,1]</code>，最外層都只有 <strong>1 個價電子</strong>！所以遇水都會激烈反應。");
+    } else if (lab === "staircase") {
+      state.mode = "metal";
+      selectElement(14, false);
+      showInsight("<strong>實驗 ②：金屬與非金屬的階梯界線！</strong>黑色粗線左邊幾乎都是金屬（自由電子多、導電強），右邊是非金屬；線上的「矽、鍺、硼」就是改變人類的半導體類金屬！");
+    } else if (lab === "radius") {
+      state.mode = "trend";
+      state.trendKey = "rad";
+      state.hlPeriod = 2;
+      selectElement(9, false);
+      showInsight("<strong>實驗 ③：同一列從左往右原子為什麼變小？</strong>第 2 週期的鋰→氟都是 2 層電子，但質子從 +3 增至 +9，吸力越來越強，反而把電子層越拉越緊！");
+    } else if (lab === "mendeleev") {
+      state.mode = "history";
+      state.historyYear = 1869;
+      state.historyColorByNat = false;
+      selectElement(31, false);
+      showInsight("<strong>實驗 ④：1869 門得列夫的神奇預言！</strong>他按規律排列當時已知元素，發現中間出現 <strong>鈧(21)、鎵(31)、鍺(32)</strong> 三個空位，不但沒亂填，還精準預言了「類鋁」鎵的熔點與密度！");
+    }
+    updateModeTabButtons();
+    renderSubToolbar();
+    renderPuzzleTray();
+    renderGrid(true);
+  });
+});
+
+// =========================================================================
+// 10.5 THEME TOGGLE (Auto-detect system preference + persist in localStorage)
+(function initTheme() {
+  const root = document.documentElement;
+  const icon = document.getElementById("themeIcon");
+  const label = document.getElementById("themeLabel");
+  function applyTheme(mode) {
+    if (mode === "dark") {
+      root.setAttribute("data-theme", "dark");
+      icon.textContent = "☀️";
+      label.textContent = "淺色";
+    } else {
+      root.removeAttribute("data-theme");
+      icon.textContent = "🌙";
+      label.textContent = "深色";
+    }
+  }
+  let saved = null;
+  try { saved = localStorage.getItem("pt3d-theme"); } catch (e) {}
+  const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  let current = saved || (sysDark ? "dark" : "light");
+  applyTheme(current);
+  document.getElementById("themeToggle").addEventListener("click", () => {
+    playSnap(690);
+    current = current === "dark" ? "light" : "dark";
+    applyTheme(current);
+    try { localStorage.setItem("pt3d-theme", current); } catch (e) {}
+  });
+})();
+
+// 11. INITIALIZE
+// =========================================================================
+applyCubeTransform();
+renderSubToolbar();
+renderInspector();
+renderGrid();
+</script>
+</body>
+</html>
